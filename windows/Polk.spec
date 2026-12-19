@@ -22,7 +22,8 @@ a = Analysis(
     hiddenimports=hiddenimports,
     # Keep librosa's source files beside it so numba can compile and cache its math.
     module_collection_mode={"librosa": "pyz+py"},
-    excludes=["PyQt5", "PySide2", "PyQt6", "PySide6", "IPython", "pytest"],
+    # Parts of librosa that Polk never uses (machine learning, data tables) are left out to keep the download small.
+    excludes=["PyQt5", "PySide2", "PyQt6", "PySide6", "IPython", "pytest", "sklearn", "pandas", "joblib", "threadpoolctl"],
 )
 pyz = PYZ(a.pure)
 exe = EXE(
