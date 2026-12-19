@@ -3,7 +3,7 @@ name: Windows executable
 on:
   push:
     branches: [main]
-    paths-ignore: ["windows-build/**", "README.md"]
+    paths-ignore: ["README.md"]
   workflow_dispatch:
 
 permissions:
@@ -80,23 +80,15 @@ jobs:
           name: Polk-windows
           path: Polk-windows.zip
 
-      - name: Save the zip in the repository
+      - name: Publish the zip on the Releases page
+        env:
+          GH_TOKEN: ${{ github.token }}
         shell: pwsh
         run: |
-          if ([double]$env:ZIP_MB -ge 95) { throw "The zip is $($env:ZIP_MB) MB, over GitHub's 100 MB file limit" }
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          New-Item -ItemType Directory -Force windows-build | Out-Null
-          Copy-Item Polk-windows.zip windows-build\Polk-windows.zip -Force
-          git add windows-build/Polk-windows.zip
-          if (git diff --cached --quiet) { Write-Host "Zip unchanged"; exit 0 }
-          git commit -m "Windows build for ${{ github.sha }}"
-          for ($i = 1; $i -le 3; $i++) {
-            git pull --rebase origin main
-            git push origin HEAD:main
-            $sha = git rev-parse HEAD
-            $remote = (git ls-remote origin refs/heads/main) -split "\s+" | Select-Object -First 1
-            if ($remote -eq $sha) { Write-Host "Zip saved on main in $sha"; exit 0 }
-            Start-Sleep -Seconds 10
-          }
-          throw "Could not save the zip on main"
+          # The zip is larger than GitHub's 100 MB limit for files kept in a repository,
+          # so it goes on the Releases page, which takes files up to 2 GB.
+          try { gh release delete windows-latest --yes --cleanup-tag 2>$null } catch { }
+          gh release create windows-latest Polk-windows.zip --target "${{ github.sha }}" `
+            --title "Polk for Windows" `
+            --notes "Download Polk-windows.zip, unzip it, open the Polk folder and double-click Polk.exe. Built from ${{ github.sha }}."
+          gh release view windows-latest --json assets --jq '.assets[].name'

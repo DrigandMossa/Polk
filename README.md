@@ -12,7 +12,7 @@ Polk turns speech into birdsong. You record your voice or pick an audio file, an
 
 ## Windows: run Polk.exe
 
-1. Download `windows-build/Polk-windows.zip` from this repository.
+1. Open this repository's **Releases** page and download `Polk-windows.zip` from the release named Polk for Windows.
 2. Unzip it.
 3. Open the `Polk` folder and double-click `Polk.exe`.
 
@@ -33,4 +33,4 @@ If any of the packages are missing when you start it, the program offers to inst
 
 - `speech_to_birdsong_gui.py`: the program.
 - `windows/launcher.py` and `windows/Polk.spec`: how Polk.exe is built.
-- `.github/workflows/windows-exe.yml`: builds Polk.exe on Windows, checks that it converts a test sound and opens its window, and saves the zip in `windows-build/`.
+- `.github/workflows/windows-exe.yml`: builds Polk.exe on Windows, checks that it converts a test sound and opens its window, and puts the zip on the Releases page.
