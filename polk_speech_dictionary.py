@@ -9,7 +9,6 @@ This file holds no window code; polk_speech_dictionary_gui.py is the window.
 """
 import csv
 import gzip
-import io
 import json
 import os
 import random
@@ -27,6 +26,7 @@ ASR_SR = 16000                # speech recognition works at this one
 FRAME_S = 0.015               # Polk's pitch frames are 15 ms apart
 MIN_SAMPLES_PER_WORD = 5      # a word needs this many spoken samples to get a dictionary entry
 SAME_FORM_SEMITONES = 1.6     # two birdsongs whose melodies differ by less than this on average count as one form
+VOICE_TARGET_HZ = 1760.0      # each voice's middle pitch is moved to this note (A6) before it becomes birdsong
 
 # The first 20 words of the dictionary, in the order they are built.
 FIRST_WORDS = [
@@ -123,7 +123,6 @@ def birdsong_track(y, sr=SR, octave_shift=3.0, quantize_scale=True, glide_smooth
     of every 15 ms frame. render_track() turns the track into the same audio
     that Polk's synthesize_birdsong() makes, so a track is enough to keep a
     birdsong. Returns None when the sound has no voiced pitch."""
-    import librosa
     from speech_to_birdsong_gui import extract_prosody, quantize_hz_to_scale
 
     if y is None or len(y) < int(0.05 * sr):
@@ -254,6 +253,69 @@ def describe_notes(notes):
             shape.append(s)
     words = {"up": "rising", "down": "falling", "same": "level"}
     return f"{len(notes)} notes ({names}), " + " then ".join(words[s] for s in shape)
+
+
+def voice_octave_shift(y, sr=SR):
+    """Polk's octave shift for this voice: the number of octaves (a fraction is
+    allowed, as on Polk's slider) that moves the speaker's middle pitch to A6.
+    Every voice then sings in the same part of the bird range, so a low voice is
+    not pressed flat against the bottom of it and forms from different speakers
+    can be compared note for note."""
+    from speech_to_birdsong_gui import extract_prosody
+
+    f0, rms, voiced, _ = extract_prosody(y, sr)
+    if voiced.sum() < 3:
+        return 3.0
+    return float(np.clip(np.log2(VOICE_TARGET_HZ / np.median(f0[voiced])), 1.5, 5.0))
+
+
+def word_birdsong(y, start, end, shift, sr=SR):
+    """The birdsong of one word cut from a recording: (track, prosody) or (None, None)."""
+    from speech_to_birdsong_gui import extract_prosody
+
+    a = max(0, int((start - 0.03) * sr))
+    b = min(len(y), int((end + 0.03) * sr))
+    clip = y[a:b]
+    if len(clip) < int(0.1 * sr):
+        return None, None
+    prosody = extract_prosody(clip, sr)
+    track = birdsong_track(clip, sr, octave_shift=shift, prosody=prosody)
+    return track, prosody
+
+
+def track_bursts(track):
+    """How many separate bursts of sound the birdsong has (roughly, the syllables)."""
+    env = np.asarray(track["env"])
+    if not len(env) or env.max() <= 0:
+        return 0
+    on = env > 0.15 * env.max()
+    runs, gap, inside = 0, 99, False
+    for v in on:
+        if v:
+            if not inside and gap >= 3:
+                runs += 1
+            inside, gap = True, 0
+        else:
+            inside = False
+            gap += 1
+    return runs
+
+
+def track_envelope(track, points=32):
+    """The birdsong's loudness over time, stretched to a fixed length."""
+    env = np.asarray(track["env"], dtype=np.float64)
+    if not len(env) or env.max() <= 0:
+        return np.zeros(points)
+    env = env / env.max()
+    return np.interp(np.linspace(0, 1, points), np.linspace(0, 1, len(env)), env)
+
+
+def describe_form(track):
+    text = describe_notes(track_notes(track))
+    bursts = track_bursts(track)
+    if bursts > 1:
+        text += f", in {bursts} bursts"
+    return text
 
 
 # ---------------------------------------------------------------- tone and emotion
@@ -446,16 +508,10 @@ def process_sample(path, recognizer, emotion_model, known_text=None, meta=None, 
         "words": [],
     }
     entry.update(meta)
-    from speech_to_birdsong_gui import extract_prosody
-
+    shift = voice_octave_shift(y, SR)
+    entry["octave_shift"] = round(shift, 3)
     for i, w in enumerate(words):
-        a = max(0, int((w["start"] - 0.03) * SR))
-        b = min(len(y), int((w["end"] + 0.03) * SR))
-        clip = y[a:b]
-        if len(clip) < int(0.1 * SR):
-            continue
-        prosody = extract_prosody(clip, SR)
-        track = birdsong_track(clip, SR, prosody=prosody)
+        track, prosody = word_birdsong(y, w["start"], w["end"], shift)
         if track is None:
             continue
         notes = track_notes(track)
@@ -465,7 +521,7 @@ def process_sample(path, recognizer, emotion_model, known_text=None, meta=None, 
             "end": w["end"],
             "track": track,
             "notes": [[round(h, 1), d] for h, d in notes],
-            "form": describe_notes(notes),
+            "form": describe_form(track),
             "tone": word_tone(prosody),
         })
     if entry["words"]:
@@ -546,14 +602,19 @@ class Catalog:
 
 # ---------------------------------------------------------------- building the dictionary
 
+ENVELOPE_WEIGHT = 2.0          # how much a difference in the rhythm of bursts counts, in semitones per unit of loudness
+
+
 def _forms(contours, members, max_forms=3, threshold=SAME_FORM_SEMITONES):
-    """Groups birdsong melodies into forms, most common first. A form is the
-    melody that the most other melodies lie close to; it is represented by its
-    most central member (its medoid)."""
+    """Groups birdsongs into forms, most common first. Two birdsongs are close
+    when their melodies and their rhythm of bursts agree. A form is the birdsong
+    that the most others lie close to; it is represented by its most central
+    member (its medoid)."""
     if len(contours) == 0:
         return []
-    c = np.asarray(contours)
-    dist = np.abs(c[:, None, :] - c[None, :, :]).mean(axis=2)
+    c = np.asarray([p for p, _ in contours])
+    v = np.asarray([e for _, e in contours])
+    dist = np.abs(c[:, None, :] - c[None, :, :]).mean(axis=2) + ENVELOPE_WEIGHT * np.abs(v[:, None, :] - v[None, :, :]).mean(axis=2)
     left = np.arange(len(c))
     forms = []
     total = len(c)
@@ -597,7 +658,7 @@ def build_dictionary(catalog, include_bundled=True, min_samples=MIN_SAMPLES_PER_
             cont = track_contour(w["track"])
             if cont is None:
                 continue
-            contours.append(cont)
+            contours.append((cont, track_envelope(w["track"])))
             members.append((s, i, w))
             durations.append(w["track"]["n"] / SR)
         if len(members) < min_samples:
@@ -615,7 +676,7 @@ def build_dictionary(catalog, include_bundled=True, min_samples=MIN_SAMPLES_PER_
                 "count": form["count"],
                 "share": form["share"],
                 "spread_semitones": form["spread_semitones"],
-                "description": w["form"],
+                "description": describe_form(w["track"]),
                 "notes": w["notes"],
                 "track": w["track"],
                 "example": {"sample": s["id"], "source": s.get("source", ""), "speaker": s.get("speaker", ""), "word_index": i},
@@ -637,7 +698,7 @@ def build_dictionary(catalog, include_bundled=True, min_samples=MIN_SAMPLES_PER_
                     p["samples"] = len(idx)
                     main = contours[members.index(forms[0]["medoid"])]
                     this = contours[members.index(ef[0]["medoid"])]
-                    p["differs_from_main_semitones"] = round(float(np.abs(main - this).mean()), 2)
+                    p["differs_from_main_semitones"] = round(float(np.abs(main[0] - this[0]).mean() + ENVELOPE_WEIGHT * np.abs(main[1] - this[1]).mean()), 2)
                     by_emotion[emo] = p
         speakers = {(m[0].get("source"), m[0].get("speaker")) for m in members}
         entries.append({
@@ -659,10 +720,11 @@ def build_dictionary(catalog, include_bundled=True, min_samples=MIN_SAMPLES_PER_
         "first_words_done": len(first_done),
         "first_words_complete": len(first_done) == len(FIRST_WORDS),
         "method": (
-            "Each spoken word is turned into Polk birdsong. Its melody is measured in semitones around its own middle "
-            f"and stretched to a common length. Melodies that differ by less than {SAME_FORM_SEMITONES} semitones on "
-            "average are the same form. The form that the most samples share is the word's birdsong; its most central "
-            "sample is the one kept."
+            "Each spoken word is turned into Polk birdsong. Its melody, in semitones around its own middle, and its "
+            "loudness over time are stretched to a common length. Two birdsongs whose melodies and rhythms differ by "
+            f"less than {SAME_FORM_SEMITONES} (semitones, with each unit of loudness counted as {ENVELOPE_WEIGHT}) are "
+            "the same form. The form that the most samples share is the word's birdsong; its most central sample is "
+            "the one kept."
         ),
         "entries": entries,
     }

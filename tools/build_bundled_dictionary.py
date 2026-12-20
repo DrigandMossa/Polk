@@ -4,6 +4,7 @@ Usage (from the repository's top folder, with the recordings downloaded):
     python tools/build_bundled_dictionary.py features AUDIOMNIST_DIR CREMA_DIR SUMMARY_TABLE WORKDIR
     python tools/build_bundled_dictionary.py train WORKDIR
     python tools/build_bundled_dictionary.py catalog AUDIOMNIST_DIR CREMA_DIR SUMMARY_TABLE WORKDIR
+    python tools/build_bundled_dictionary.py tracks AUDIOMNIST_DIR CREMA_DIR WORKDIR   (only to remake the birdsong)
     python tools/build_bundled_dictionary.py dictionary WORKDIR
 
 The recordings themselves are not kept in the repository. The catalog keeps
@@ -139,6 +140,46 @@ def catalog(amnist_dir, crema_dir, table, work):
         json.dump({"version": 1, "samples": out}, fh, separators=(",", ":"))
 
 
+def _retrack(args):
+    sample, path = args
+    try:
+        y = psd.load_audio(path)
+        shift = psd.voice_octave_shift(y)
+        sample["octave_shift"] = round(shift, 3)
+        words = []
+        for w in sample["words"]:
+            track, prosody = psd.word_birdsong(y, w["start"], w["end"], shift)
+            if track is None:
+                continue
+            notes = psd.track_notes(track)
+            w.update(track=track, notes=[[round(h, 1), d] for h, d in notes], form=psd.describe_form(track))
+            words.append(w)
+        sample["words"] = words
+        return sample
+    except Exception as e:
+        return sample
+
+
+def tracks(amnist_dir, crema_dir, work):
+    """Makes each word's birdsong again from the recordings, keeping the words,
+    timings, tone and emotion already in the catalog."""
+    path = os.path.join(OUT, "bundled_catalog.json.gz")
+    samples = json.load(gzip.open(path, "rt", encoding="utf-8"))["samples"]
+    jobs = []
+    for s in samples:
+        if s["source"] == "audiomnist":
+            _, digit, sp, rep = s["id"].split("_")
+            f = os.path.join(amnist_dir, f"{digit}_{sp}_{rep}.wav")
+        else:
+            f = os.path.join(crema_dir, s["id"][len("crema_"):] + ".wav")
+        jobs.append((s, f))
+    with Pool(4) as p:
+        out = p.map(_retrack, jobs, chunksize=16)
+    with gzip.open(path, "wt", encoding="utf-8") as fh:
+        json.dump({"version": 1, "samples": out}, fh, separators=(",", ":"))
+    print("re-made birdsong for", len(out), "recordings")
+
+
 def dictionary(work):
     cat = psd.Catalog(path=os.path.join(work, "empty_catalog.json.gz"))
     d = psd.build_dictionary(cat, progress=lambda k, n, w: print(k, n, w, flush=True))
@@ -150,4 +191,4 @@ def dictionary(work):
 if __name__ == "__main__":
     cmd = sys.argv[1]
     {"features": lambda a: features(a[1], a[2], a[3]), "train": lambda a: train(a[0]),
-     "catalog": lambda a: catalog(*a), "dictionary": lambda a: dictionary(a[0])}[cmd](sys.argv[2:])
+     "catalog": lambda a: catalog(*a), "tracks": lambda a: tracks(*a), "dictionary": lambda a: dictionary(a[0])}[cmd](sys.argv[2:])

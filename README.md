@@ -90,7 +90,7 @@ How sure it is: speech recognition is reliable for short words and clear speech 
 
 ### Run Polk Speech Dictionary
 
-On Windows, unzip `Polk-Speech-Dictionary-windows.zip`, open the `Polk Speech Dictionary` folder and double-click `PolkSpeechDictionary.exe`. It opens with no console window and needs no Python. The zip also holds `Birdsong dictionary (first 20 words)`, the dictionary's birdsong as WAV files with `dictionary.csv`.
+On Windows, unzip `Polk-Speech-Dictionary-windows.zip`, open the `Polk Speech Dictionary` folder and double-click `PolkSpeechDictionary.exe`. It opens with no console window and needs no Python. The zip also holds `Birdsong dictionary`, every word's birdsong as WAV files with `dictionary.csv`.
 
 From source:
 

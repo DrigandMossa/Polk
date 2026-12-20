@@ -64,13 +64,13 @@ jobs:
           $sub = [BitConverter]::ToUInt16($bytes, $pe + 0x5C)
           Write-Host "Windows subsystem: $sub"
           if ($sub -ne 2) { throw "PolkSpeechDictionary.exe is not a windowed program" }
-          Copy-Item -Recurse $export "dist\Birdsong dictionary (first 20 words)"
+          Copy-Item -Recurse $export "dist\Birdsong dictionary"
 
       - name: Package
         shell: pwsh
         run: |
           Copy-Item README.md "dist\Polk Speech Dictionary\"
-          Compress-Archive -Path "dist\Polk Speech Dictionary","dist\Birdsong dictionary (first 20 words)" -DestinationPath Polk-Speech-Dictionary-windows.zip
+          Compress-Archive -Path "dist\Polk Speech Dictionary","dist\Birdsong dictionary" -DestinationPath Polk-Speech-Dictionary-windows.zip
           $mb = [math]::Round((Get-Item Polk-Speech-Dictionary-windows.zip).Length / 1MB, 1)
           Write-Host "Zip size: $mb MB"
 

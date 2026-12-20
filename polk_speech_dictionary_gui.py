@@ -426,7 +426,7 @@ class SpeechDictionaryApp(tk.Tk):
             emo = e["labelled_emotions"] or e["detected_emotions"]
             top = max(emo, key=emo.get) if emo else ""
             self.dict_tree.insert("", "end", iid=str(k), values=(
-                e["word"], main["description"], f"{pct(main['share'])} ({main['count']})", e["samples"], e["speakers"], top))
+                e["word"], f"{main['description']}, {main['seconds']} s", f"{pct(main['share'])} ({main['count']})", e["samples"], e["speakers"], top))
         if d["entries"]:
             self.dict_tree.selection_set("0")
 
@@ -440,9 +440,9 @@ class SpeechDictionaryApp(tk.Tk):
         opts = []
         for j, f in enumerate(e["forms"]):
             label = "Most common form" if j == 0 else f"Form {j + 1}"
-            opts.append((f"{label} ({pct(f['share'])})", f))
+            opts.append((f"{label} ({pct(f['share'])}, {f['seconds']} s)", f))
         for emo, f in e["by_emotion"].items():
-            opts.append((f"Said {EMOTION_WORDS.get(emo, emo)} ({f['samples']} samples)", f))
+            opts.append((f"Emotion: {emo} ({f['samples']} samples)", f))
         return opts
 
     def _show_entry(self):
@@ -455,8 +455,10 @@ class SpeechDictionaryApp(tk.Tk):
             f"Most common birdsong form: {main['description']}, {main['seconds']} s.",
             f"{main['count']} of {e['samples']} samples ({pct(main['share'])}) from {e['speakers']} speakers use this form.",
         ]
+        if main["share"] < 0.1:
+            lines.append("No form is clearly favoured yet: the samples of this word are spread over many forms.")
         if len(e["forms"]) > 1:
-            lines.append("Other forms: " + "; ".join(f"{f['description']} ({pct(f['share'])})" for f in e["forms"][1:]) + ".")
+            lines.append("Other forms: " + "; ".join(f"{f['description']}, {f['seconds']} s ({pct(f['share'])})" for f in e["forms"][1:]) + ".")
         emo = e["labelled_emotions"]
         if emo:
             lines.append("Emotion listeners heard: " + ", ".join(f"{k} {v}" for k, v in emo.items()) + ".")
@@ -468,11 +470,12 @@ class SpeechDictionaryApp(tk.Tk):
             lines.append("Pitch of the spoken word in this form: " + ", ".join(f"{k} {v}" for k, v in pm.items()) + ".")
         if e["by_emotion"]:
             lines.append("")
-            lines.append("How emotion changes the birdsong:")
+            lines.append("How emotion changes the birdsong (most common form among the samples with each emotion):")
             for emo_name, f in e["by_emotion"].items():
                 diff = f.get("differs_from_main_semitones", 0)
-                same = "same as the main form" if diff < psd.SAME_FORM_SEMITONES else f"differs by {diff} semitones on average"
-                lines.append(f"- Said {EMOTION_WORDS.get(emo_name, emo_name)}: {f['description']} ({same}).")
+                same = (f"close to the main form, {diff} semitones apart" if diff < psd.SAME_FORM_SEMITONES
+                        else f"a different form, {diff} semitones apart")
+                lines.append(f"- {emo_name.capitalize()} ({f['samples']} samples): {f['description']} ({same}).")
         self._set_text(self.entry_text, "\n".join(lines))
         opts = self._form_options(e)
         self._opts = dict(opts)
