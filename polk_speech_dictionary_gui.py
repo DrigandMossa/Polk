@@ -1,0 +1,732 @@
+"""Polk Speech Dictionary: the window.
+
+Gather human speech from the internet or add your own recordings. Polk turns
+every word into birdsong, catalogs what was said, its tone and its emotion,
+and keeps the birdsong form each word is most often given as a dictionary.
+"""
+import os
+import queue
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import tkinter as tk
+from tkinter import ttk, filedialog, messagebox, simpledialog
+
+import numpy as np
+
+import polk_speech_dictionary as psd
+
+TITLE = "Polk Speech Dictionary"
+EMOTION_WORDS = {"anger": "angry", "disgust": "disgusted", "fear": "afraid", "happy": "happy", "neutral": "neutral", "sad": "sad"}
+
+
+def pct(x):
+    return f"{round(100 * x)}%"
+
+
+class SpeechDictionaryApp(tk.Tk):
+    def __init__(self):
+        super().__init__()
+        self.title(TITLE)
+        self.geometry("1240x800")
+        self.minsize(980, 640)
+        self.catalog = psd.Catalog()
+        self.dictionary, self.dictionary_path = psd.load_dictionary()
+        self.recognizer = None
+        self.emotion_model = None
+        self._engine_ready = threading.Event()
+        self._jobs = queue.Queue()
+        self._stop = threading.Event()
+        self._busy = False
+        self._recording = None
+        self._out_stream = None
+        self.include_bundled = tk.BooleanVar(value=True)
+        self.status = tk.StringVar(value="Getting speech recognition ready...")
+        self.sort_key = tk.StringVar(value="word")
+        self._build_ui()
+        self._fill_dictionary()
+        self._fill_catalog()
+        threading.Thread(target=self._load_engine, daemon=True).start()
+        self.after(100, self._pump)
+        self.protocol("WM_DELETE_WINDOW", self._on_close)
+
+    # ------------------------------------------------------------ layout
+
+    def _build_ui(self):
+        top = ttk.Frame(self, padding=(10, 8))
+        top.pack(fill="x")
+        self.buttons = []
+        for text, cmd in (
+            ("Get samples from the internet...", self._ask_internet),
+            ("Add my recordings...", self._ask_files),
+            ("Record my voice", self._toggle_record),
+            ("Build dictionary", self._start_build),
+            ("Export dictionary...", self._export),
+        ):
+            b = ttk.Button(top, text=text, command=cmd)
+            b.pack(side="left", padx=(0, 6))
+            self.buttons.append(b)
+        self.record_button = self.buttons[2]
+        self.stop_button = ttk.Button(top, text="Stop", command=self._stop_work, state="disabled")
+        self.stop_button.pack(side="left", padx=(0, 6))
+        ttk.Checkbutton(top, text="Include the samples that came with Polk", variable=self.include_bundled,
+                        command=self._fill_catalog).pack(side="right")
+
+        bar = ttk.Frame(self, padding=(10, 0, 10, 6))
+        bar.pack(fill="x")
+        self.progress = ttk.Progressbar(bar, mode="determinate", length=260)
+        self.progress.pack(side="left")
+        ttk.Label(bar, textvariable=self.status).pack(side="left", padx=10)
+
+        self.tabs = ttk.Notebook(self)
+        self.tabs.pack(fill="both", expand=True, padx=10, pady=(0, 10))
+        self._build_dictionary_tab()
+        self._build_catalog_tab()
+        self._build_credits_tab()
+
+    def _build_dictionary_tab(self):
+        tab = ttk.Frame(self.tabs, padding=6)
+        self.tabs.add(tab, text="Dictionary")
+        self.dict_heading = tk.StringVar()
+        ttk.Label(tab, textvariable=self.dict_heading, font=("Segoe UI", 11, "bold")).pack(anchor="w", pady=(0, 6))
+        body = ttk.Panedwindow(tab, orient="horizontal")
+        body.pack(fill="both", expand=True)
+
+        left = ttk.Frame(body)
+        cols = ("word", "form", "share", "samples", "speakers", "emotion")
+        self.dict_tree = ttk.Treeview(left, columns=cols, show="headings", selectmode="browse")
+        for c, text, w in (("word", "Word", 80), ("form", "Most common birdsong form", 300), ("share", "Samples using it", 120),
+                           ("samples", "Samples", 65), ("speakers", "Speakers", 65), ("emotion", "Emotion heard most", 125)):
+            self.dict_tree.heading(c, text=text)
+            self.dict_tree.column(c, width=w, anchor="w")
+        sb = ttk.Scrollbar(left, orient="vertical", command=self.dict_tree.yview)
+        self.dict_tree.configure(yscrollcommand=sb.set)
+        self.dict_tree.pack(side="left", fill="both", expand=True)
+        sb.pack(side="left", fill="y")
+        self.dict_tree.bind("<<TreeviewSelect>>", lambda e: self._show_entry())
+        body.add(left, weight=3)
+
+        right = ttk.Frame(body, padding=(8, 0, 0, 0))
+        self.entry_text = tk.Text(right, height=16, wrap="word", relief="flat", font=("Segoe UI", 10))
+        self.entry_text.pack(fill="x")
+        self.entry_text.configure(state="disabled")
+        play = ttk.Frame(right)
+        play.pack(fill="x", pady=6)
+        self.form_choice = tk.StringVar()
+        self.form_box = ttk.Combobox(play, textvariable=self.form_choice, state="readonly", width=34)
+        self.form_box.pack(side="left")
+        self.form_box.bind("<<ComboboxSelected>>", lambda e: self._draw_form())
+        ttk.Button(play, text="Play birdsong", command=self._play_form).pack(side="left", padx=6)
+        ttk.Button(play, text="Hear a person", command=self._play_example).pack(side="left")
+        self._init_plot(right)
+        body.add(right, weight=2)
+
+    def _init_plot(self, parent):
+        from matplotlib.figure import Figure
+        from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
+
+        self.fig = Figure(figsize=(5, 2.6), dpi=90)
+        self.ax = self.fig.add_subplot(111)
+        self.ax.set_axis_off()
+        self.canvas = FigureCanvasTkAgg(self.fig, master=parent)
+        self.canvas.get_tk_widget().pack(fill="both", expand=True)
+
+    def _build_catalog_tab(self):
+        tab = ttk.Frame(self.tabs, padding=6)
+        self.tabs.add(tab, text="Catalog")
+        row = ttk.Frame(tab)
+        row.pack(fill="x", pady=(0, 6))
+        ttk.Label(row, text="Sort samples by").pack(side="left")
+        box = ttk.Combobox(row, textvariable=self.sort_key, values=("word", "emotion", "source", "speaker"), state="readonly", width=10)
+        box.pack(side="left", padx=6)
+        box.bind("<<ComboboxSelected>>", lambda e: self._fill_catalog())
+        self.catalog_count = tk.StringVar()
+        ttk.Label(row, textvariable=self.catalog_count).pack(side="left", padx=10)
+
+        body = ttk.Panedwindow(tab, orient="horizontal")
+        body.pack(fill="both", expand=True)
+        left = ttk.Frame(body)
+        cols = ("heard", "emotion", "tone", "source")
+        self.cat_tree = ttk.Treeview(left, columns=cols, show="tree headings", selectmode="browse")
+        self.cat_tree.heading("#0", text="Group / sample")
+        self.cat_tree.column("#0", width=200)
+        for c, text, w in (("heard", "What was said", 230), ("emotion", "Emotion", 130), ("tone", "Tone", 190), ("source", "Source", 90)):
+            self.cat_tree.heading(c, text=text)
+            self.cat_tree.column(c, width=w, anchor="w")
+        sb = ttk.Scrollbar(left, orient="vertical", command=self.cat_tree.yview)
+        self.cat_tree.configure(yscrollcommand=sb.set)
+        self.cat_tree.pack(side="left", fill="both", expand=True)
+        sb.pack(side="left", fill="y")
+        self.cat_tree.bind("<<TreeviewOpen>>", self._open_group)
+        self.cat_tree.bind("<<TreeviewSelect>>", lambda e: self._show_sample())
+        body.add(left, weight=3)
+
+        right = ttk.Frame(body, padding=(8, 0, 0, 0))
+        self.sample_text = tk.Text(right, height=18, wrap="word", relief="flat", font=("Segoe UI", 10))
+        self.sample_text.pack(fill="both", expand=True)
+        self.sample_text.configure(state="disabled")
+        b = ttk.Frame(right)
+        b.pack(fill="x", pady=6)
+        self.word_choice = tk.StringVar()
+        self.word_box = ttk.Combobox(b, textvariable=self.word_choice, state="readonly", width=18)
+        self.word_box.pack(side="left")
+        ttk.Button(b, text="Play word's birdsong", command=self._play_sample_word).pack(side="left", padx=6)
+        ttk.Button(b, text="Play recording", command=self._play_sample).pack(side="left")
+        b2 = ttk.Frame(right)
+        b2.pack(fill="x")
+        ttk.Button(b2, text="Correct the words...", command=self._correct_words).pack(side="left")
+        ttk.Button(b2, text="Remove sample", command=self._remove_sample).pack(side="left", padx=6)
+        body.add(right, weight=2)
+
+    def _build_credits_tab(self):
+        tab = ttk.Frame(self.tabs, padding=10)
+        self.tabs.add(tab, text="Sources and credits")
+        t = tk.Text(tab, wrap="word", relief="flat", font=("Segoe UI", 10))
+        t.pack(fill="both", expand=True)
+        lines = [
+            "Where the human speech comes from",
+            "",
+        ]
+        for key, s in psd.SOURCES.items():
+            lines += [f"{s['name']}: {s['what']}.", f"Licence: {s['licence']}.", f"Credit: {s['credit']}.", ""]
+        lines += [
+            "Your own recordings stay on this computer. Polk keeps what it learned from them in its folder:",
+            psd.user_data_dir(),
+            "",
+            "Speech recognition: PocketSphinx with its US English model (BSD licence), running on this computer.",
+            "",
+        ]
+        try:
+            info = psd.EmotionModel().info
+            lines += [
+                "Emotion: a small model trained on CREMA-D clips, using the emotion that listeners heard in the voice alone. "
+                f"On actors it never saw it names the emotion listeners heard {pct(info['held_out_accuracy'])} of the time "
+                f"(guessing would be {pct(info['chance'])}), so treat it as a hint, not a verdict.",
+            ]
+        except Exception:
+            pass
+        t.insert("1.0", "\n".join(lines))
+        t.configure(state="disabled")
+
+    # ------------------------------------------------------------ background work
+
+    def _load_engine(self):
+        try:
+            self.emotion_model = psd.EmotionModel()
+            self.recognizer = psd.Recognizer()
+            self._jobs.put(("status", "Ready."))
+        except Exception as e:
+            self._jobs.put(("status", f"Speech recognition could not start: {e}"))
+        self._engine_ready.set()
+
+    def _pump(self):
+        try:
+            while True:
+                kind, value = self._jobs.get_nowait()
+                if kind == "status":
+                    self.status.set(value)
+                elif kind == "progress":
+                    k, n, label = value
+                    self.progress.configure(maximum=max(n, 1), value=k)
+                    self.status.set(label)
+                elif kind == "done":
+                    self._finish(value)
+        except queue.Empty:
+            pass
+        self.after(100, self._pump)
+
+    def _run(self, label, work):
+        if self._busy:
+            messagebox.showinfo(TITLE, "Polk is still working on the last job. Press Stop or wait for it to finish.")
+            return
+        self._busy = True
+        self._stop.clear()
+        self.stop_button.configure(state="normal")
+        for b in self.buttons:
+            if b is not self.record_button:
+                b.configure(state="disabled")
+        self.status.set(label)
+
+        def runner():
+            self._engine_ready.wait()
+            try:
+                result = work()
+            except Exception as e:
+                result = ("error", str(e))
+            self._jobs.put(("done", result))
+
+        threading.Thread(target=runner, daemon=True).start()
+
+    def _finish(self, result):
+        self._busy = False
+        self.stop_button.configure(state="disabled")
+        for b in self.buttons:
+            b.configure(state="normal")
+        self.progress.configure(value=0)
+        kind, msg = result
+        self._fill_catalog()
+        self._fill_dictionary()
+        self.status.set(msg)
+        if kind == "error":
+            messagebox.showerror(TITLE, msg)
+
+    def _progress(self, verb):
+        def cb(k, n, label):
+            self._jobs.put(("progress", (k, n, f"{verb} {k + 1} of {n}: {label}")))
+        return cb
+
+    def _stop_work(self):
+        self._stop.set()
+        self.status.set("Stopping after the current sample...")
+
+    # ------------------------------------------------------------ gathering
+
+    def _ask_internet(self):
+        win = tk.Toplevel(self)
+        win.title("Get samples from the internet")
+        win.transient(self)
+        win.resizable(False, False)
+        f = ttk.Frame(win, padding=14)
+        f.pack(fill="both")
+        ttk.Label(f, text="Polk downloads openly licensed recordings of people speaking,\nturns each word into birdsong and adds it to the catalog.").grid(row=0, column=0, columnspan=2, sticky="w")
+        use = {}
+        for r, (key, s) in enumerate(psd.SOURCES.items(), start=1):
+            use[key] = tk.BooleanVar(value=True)
+            ttk.Checkbutton(f, text=f"{s['name']} ({s['licence'].split(';')[0]})", variable=use[key]).grid(row=r, column=0, columnspan=2, sticky="w", pady=2)
+        ttk.Label(f, text="New recordings per word:").grid(row=4, column=0, sticky="w", pady=(8, 2))
+        per = tk.IntVar(value=10)
+        ttk.Spinbox(f, from_=1, to=200, textvariable=per, width=6).grid(row=4, column=1, sticky="w", pady=(8, 2))
+        ttk.Label(f, text="Words (blank for the first 20):").grid(row=5, column=0, sticky="w")
+        words = tk.StringVar()
+        ttk.Entry(f, textvariable=words, width=34).grid(row=5, column=1, sticky="w")
+        ttk.Label(f, text="Words these recordings contain: " + ", ".join(psd.FIRST_WORDS) + ", and the other words of the CREMA-D sentences.",
+                  wraplength=430, foreground="#555").grid(row=6, column=0, columnspan=2, sticky="w", pady=(4, 8))
+
+        def go():
+            chosen = [k for k, v in use.items() if v.get()]
+            wl = [w.strip().lower() for w in words.get().replace(",", " ").split() if w.strip()] or None
+            try:
+                n = max(1, int(per.get()))
+            except Exception:
+                n = 10
+            win.destroy()
+            if chosen:
+                self._gather(chosen, n, wl)
+
+        ttk.Button(f, text="Start", command=go).grid(row=7, column=0, sticky="w")
+        ttk.Button(f, text="Cancel", command=win.destroy).grid(row=7, column=1, sticky="e")
+
+    def _gather(self, sources, per_word, words):
+        def work():
+            self._jobs.put(("status", "Choosing recordings..."))
+            plan = psd.plan_internet_samples(sources, per_word, words, catalog=self.catalog)
+            if not plan:
+                return ("ok", "Nothing new to gather for those words.")
+            added, failed = psd.gather_from_internet(plan, self.catalog, self.recognizer, self.emotion_model,
+                                                     progress=self._progress("Learning from recording"), stop=self._stop)
+            msg = f"Added {added} recordings from the internet."
+            if failed:
+                msg += f" {len(failed)} could not be read (first: {failed[0][0]}: {failed[0][1]})."
+            return ("ok", msg + " Press Build dictionary to update the dictionary.")
+
+        self._run("Gathering recordings...", work)
+
+    def _ask_files(self):
+        paths = filedialog.askopenfilenames(
+            title="Choose recordings of people speaking",
+            filetypes=[("Audio", "*.wav *.mp3 *.flac *.ogg *.m4a"), ("All files", "*.*")],
+        )
+        if paths:
+            self._add_files(list(paths))
+
+    def _add_files(self, paths):
+        def work():
+            added, failed = psd.add_user_recordings(paths, self.catalog, self.recognizer, self.emotion_model,
+                                                    progress=self._progress("Learning from"), stop=self._stop)
+            msg = f"Added {added} of your recordings."
+            if failed:
+                msg += f" {len(failed)} could not be read ({failed[0][0]}: {failed[0][1]})."
+            return ("ok", msg + " If a word was misheard, select the sample in Catalog and press Correct the words.")
+
+        self._run("Reading your recordings...", work)
+
+    def _toggle_record(self):
+        if self._recording is None:
+            try:
+                import sounddevice as sd
+
+                chunks = []
+                stream = sd.InputStream(samplerate=psd.SR, channels=1, dtype="float32",
+                                        callback=lambda data, frames, t, status: chunks.append(data.copy()))
+                stream.start()
+                self._recording = (stream, chunks)
+                self.record_button.configure(text="Stop recording")
+                self.status.set("Recording... speak, then press Stop recording.")
+            except Exception as e:
+                messagebox.showerror(TITLE, f"Could not open the microphone:\n{e}")
+            return
+        stream, chunks = self._recording
+        self._recording = None
+        self.record_button.configure(text="Record my voice")
+        try:
+            stream.stop()
+            stream.close()
+        except Exception:
+            pass
+        if not chunks:
+            return
+        import soundfile as sf
+
+        folder = os.path.join(psd.user_data_dir(), "my recordings")
+        os.makedirs(folder, exist_ok=True)
+        path = os.path.join(folder, time.strftime("recording %Y-%m-%d %H-%M-%S.wav"))
+        sf.write(path, np.concatenate(chunks)[:, 0], psd.SR)
+        self._add_files([path])
+
+    # ------------------------------------------------------------ dictionary
+
+    def _start_build(self):
+        include = self.include_bundled.get()
+
+        def work():
+            d = psd.build_dictionary(self.catalog, include_bundled=include, progress=self._progress("Finding the common form of word"))
+            if not d["entries"]:
+                return ("ok", f"No word has {psd.MIN_SAMPLES_PER_WORD} samples yet. Gather or add more recordings.")
+            self.dictionary_path = psd.save_dictionary(d)
+            self.dictionary = d
+            done = "All of the first 20 words are in it." if d["first_words_complete"] else f"{d['first_words_done']} of the first 20 words are in it."
+            return ("ok", f"The dictionary now has {d['words']} words. {done}")
+
+        self._run("Building the dictionary...", work)
+
+    def _export(self):
+        if not self.dictionary:
+            messagebox.showinfo(TITLE, "There is no dictionary yet. Press Build dictionary first.")
+            return
+        folder = filedialog.askdirectory(title="Choose a folder for the birdsong dictionary")
+        if not folder:
+            return
+        target = os.path.join(folder, "Polk birdsong dictionary")
+        d = self.dictionary
+        self._run("Writing the dictionary's birdsong files...", lambda: ("ok", f"Saved the dictionary to {psd.export_dictionary(d, target)}"))
+
+    def _fill_dictionary(self):
+        self.dict_tree.delete(*self.dict_tree.get_children())
+        d = self.dictionary
+        if not d:
+            self.dict_heading.set("No dictionary yet. Gather or add recordings, then press Build dictionary.")
+            return
+        first = "all of the first 20 words" if d.get("first_words_complete") else f"{d.get('first_words_done', 0)} of the first 20 words"
+        self.dict_heading.set(f"{d['words']} words, including {first}. Built {d.get('built', '')}.")
+        for k, e in enumerate(d["entries"]):
+            main = e["forms"][0]
+            emo = e["labelled_emotions"] or e["detected_emotions"]
+            top = max(emo, key=emo.get) if emo else ""
+            self.dict_tree.insert("", "end", iid=str(k), values=(
+                e["word"], main["description"], f"{pct(main['share'])} ({main['count']})", e["samples"], e["speakers"], top))
+        if d["entries"]:
+            self.dict_tree.selection_set("0")
+
+    def _current_entry(self):
+        sel = self.dict_tree.selection()
+        if not sel or not self.dictionary:
+            return None
+        return self.dictionary["entries"][int(sel[0])]
+
+    def _form_options(self, e):
+        opts = []
+        for j, f in enumerate(e["forms"]):
+            label = "Most common form" if j == 0 else f"Form {j + 1}"
+            opts.append((f"{label} ({pct(f['share'])})", f))
+        for emo, f in e["by_emotion"].items():
+            opts.append((f"Said {EMOTION_WORDS.get(emo, emo)} ({f['samples']} samples)", f))
+        return opts
+
+    def _show_entry(self):
+        e = self._current_entry()
+        if not e:
+            return
+        main = e["forms"][0]
+        lines = [
+            f"{e['word']}",
+            f"Most common birdsong form: {main['description']}, {main['seconds']} s.",
+            f"{main['count']} of {e['samples']} samples ({pct(main['share'])}) from {e['speakers']} speakers use this form.",
+        ]
+        if len(e["forms"]) > 1:
+            lines.append("Other forms: " + "; ".join(f"{f['description']} ({pct(f['share'])})" for f in e["forms"][1:]) + ".")
+        emo = e["labelled_emotions"]
+        if emo:
+            lines.append("Emotion listeners heard: " + ", ".join(f"{k} {v}" for k, v in emo.items()) + ".")
+        det = e["detected_emotions"]
+        if det:
+            lines.append("Emotion Polk detected: " + ", ".join(f"{k} {v}" for k, v in det.items()) + ".")
+        pm = main.get("pitch_movement") or {}
+        if pm:
+            lines.append("Pitch of the spoken word in this form: " + ", ".join(f"{k} {v}" for k, v in pm.items()) + ".")
+        if e["by_emotion"]:
+            lines.append("")
+            lines.append("How emotion changes the birdsong:")
+            for emo_name, f in e["by_emotion"].items():
+                diff = f.get("differs_from_main_semitones", 0)
+                same = "same as the main form" if diff < psd.SAME_FORM_SEMITONES else f"differs by {diff} semitones on average"
+                lines.append(f"- Said {EMOTION_WORDS.get(emo_name, emo_name)}: {f['description']} ({same}).")
+        self._set_text(self.entry_text, "\n".join(lines))
+        opts = self._form_options(e)
+        self._opts = dict(opts)
+        self.form_box.configure(values=[o[0] for o in opts])
+        self.form_choice.set(opts[0][0])
+        self._draw_form()
+
+    def _chosen_form(self):
+        return getattr(self, "_opts", {}).get(self.form_choice.get())
+
+    def _draw_form(self):
+        f = self._chosen_form()
+        if not f:
+            return
+        import librosa
+
+        y = psd.render_track(f["track"])
+        self.ax.clear()
+        S = librosa.amplitude_to_db(np.abs(librosa.stft(y, n_fft=512, hop_length=128)), ref=np.max)
+        self.ax.imshow(S, origin="lower", aspect="auto", cmap="magma",
+                       extent=[0, len(y) / psd.SR, 0, psd.SR / 2000.0], vmin=-60, vmax=0)
+        self.ax.set_ylim(0, 8)
+        self.ax.set_xlabel("seconds")
+        self.ax.set_ylabel("kHz")
+        self.ax.set_title(f"{self._current_entry()['word']}: {self.form_choice.get()}", fontsize=9)
+        self.fig.tight_layout()
+        self.canvas.draw_idle()
+
+    def _play_form(self):
+        f = self._chosen_form()
+        if f:
+            self._play(psd.render_track(f["track"]), psd.SR)
+
+    def _play_example(self):
+        e = self._current_entry()
+        f = self._chosen_form()
+        if not e or not f:
+            return
+        ex = f["example"]
+        sample = next((s for s in self.catalog.samples() if s["id"] == ex["sample"]), None)
+        if sample is None:
+            messagebox.showinfo(TITLE, "That sample is no longer in the catalog.")
+            return
+        self._play_sample_word_of(sample, ex["word_index"])
+
+    # ------------------------------------------------------------ catalog
+
+    def _fill_catalog(self):
+        self.cat_tree.delete(*self.cat_tree.get_children())
+        include = self.include_bundled.get()
+        groups = self.catalog.sorted_view(self.sort_key.get(), include_bundled=include)
+        self._groups = groups
+        total = len(self.catalog.samples(include))
+        self.catalog_count.set(f"{total} samples ({len(self.catalog.own)} gathered or added by you)")
+        firsts = [g for g in psd.FIRST_WORDS if g in groups] if self.sort_key.get() == "word" else []
+        for name in firsts + [g for g in groups if g not in firsts]:
+            iid = "g::" + name
+            self.cat_tree.insert("", "end", iid=iid, text=f"{name} ({len(groups[name])})", open=False)
+            self.cat_tree.insert(iid, "end", iid=iid + "::placeholder", text="...")
+
+    def _open_group(self, _event=None):
+        iid = self.cat_tree.focus()
+        if not iid.startswith("g::") or not self.cat_tree.exists(iid + "::placeholder"):
+            return
+        self.cat_tree.delete(iid + "::placeholder")
+        name = iid[3:]
+        for s in self._groups.get(name, [])[:2000]:
+            t = s.get("tone", {})
+            emo = s.get("labelled_emotion")
+            emo_text = f"{s.get('emotion', '')}" + (f" (heard: {emo})" if emo else "")
+            sid = f"s::{name}::{s['id']}"
+            if not self.cat_tree.exists(sid):
+                self.cat_tree.insert(iid, "end", iid=sid, text=s["id"], values=(
+                    s.get("heard") or s.get("text", ""), emo_text,
+                    f"{t.get('movement', '')}, {t.get('loudness', '')}, {t.get('pace', '')}", s.get("source", "")))
+        if len(self._groups.get(name, [])) > 2000:
+            self.cat_tree.insert(iid, "end", text=f"... and {len(self._groups[name]) - 2000} more")
+
+    def _current_sample(self):
+        sel = self.cat_tree.selection()
+        if not sel or not sel[0].startswith("s::"):
+            return None
+        sid = sel[0].split("::", 2)[2]
+        return next((s for s in self.catalog.samples() if s["id"] == sid), None)
+
+    def _show_sample(self):
+        s = self._current_sample()
+        if not s:
+            return
+        t = s.get("tone", {})
+        lines = [
+            s["id"],
+            f"Source: {psd.SOURCES.get(s.get('source'), {}).get('name', s.get('source', ''))}, speaker {s.get('speaker', '')}.",
+            f"Speech recognition heard: \"{s.get('heard', '')}\".",
+        ]
+        if s.get("text") and s.get("text") != s.get("heard"):
+            lines.append(f"Words used for the dictionary: \"{s['text']}\".")
+        scores = s.get("emotion_scores", {})
+        lines.append("Emotion Polk detected: " + ", ".join(f"{k} {pct(v)}" for k, v in sorted(scores.items(), key=lambda kv: -kv[1])[:3]) + ".")
+        if s.get("labelled_emotion"):
+            lines.append(f"Emotion listeners heard: {s['labelled_emotion']}" + (f" (actor was asked for {s['acted_emotion']})" if s.get("acted_emotion") else "") + ".")
+        lines.append(f"Tone: pitch {t.get('movement', '')} around {t.get('pitch_hz', '')} Hz, {t.get('melody', '')} melody, "
+                     f"{t.get('loudness', '')} loudness, {t.get('pace', '')} pace.")
+        lines.append("")
+        lines.append("Each word as birdsong:")
+        for w in s.get("words", []):
+            wt = w.get("tone", {})
+            lines.append(f"- {w['word']} ({w['start']:.2f} to {w['end']:.2f} s): {w['form']}; spoken {wt.get('movement', '')}, {wt.get('stress', '')}.")
+        self._set_text(self.sample_text, "\n".join(lines))
+        words = [f"{i + 1}. {w['word']}" for i, w in enumerate(s.get("words", []))]
+        self.word_box.configure(values=words)
+        self.word_choice.set(words[0] if words else "")
+
+    def _play_sample_word(self):
+        s = self._current_sample()
+        if not s or not self.word_choice.get():
+            return
+        i = int(self.word_choice.get().split(".")[0]) - 1
+        self._play(psd.render_track(s["words"][i]["track"]), psd.SR)
+
+    def _recording_path(self, s):
+        """The sample's recording on this computer, downloading it again if it came from the internet."""
+        path = s.get("file") or ""
+        if path and os.path.isfile(path):
+            return path
+        url = s.get("url")
+        if not url:
+            return None
+        sub = "audiomnist" if s.get("source") == "audiomnist" else "crema-d"
+        dest = os.path.join(psd.user_data_dir(), "downloads", sub, os.path.basename(url))
+        os.makedirs(os.path.dirname(dest), exist_ok=True)
+        psd._download(url, dest)
+        return dest
+
+    def _play_sample(self):
+        s = self._current_sample()
+        if not s:
+            return
+        try:
+            path = self._recording_path(s)
+        except Exception as e:
+            messagebox.showerror(TITLE, f"Could not get the recording:\n{e}")
+            return
+        if not path:
+            messagebox.showinfo(TITLE, "This sample's recording is not on this computer.")
+            return
+        self._play(psd.load_audio(path), psd.SR)
+
+    def _play_sample_word_of(self, s, i):
+        try:
+            path = self._recording_path(s)
+        except Exception as e:
+            messagebox.showerror(TITLE, f"Could not get the recording:\n{e}")
+            return
+        if not path:
+            messagebox.showinfo(TITLE, "This sample's recording is not on this computer.")
+            return
+        y = psd.load_audio(path)
+        w = s["words"][i]
+        self._play(y[int(max(0, w["start"] - 0.03) * psd.SR): int((w["end"] + 0.03) * psd.SR)], psd.SR)
+
+    def _correct_words(self):
+        s = self._current_sample()
+        if not s:
+            return
+        if s not in self.catalog.own:
+            messagebox.showinfo(TITLE, "Only samples you gathered or added can be changed.")
+            return
+        text = simpledialog.askstring(TITLE, "Type the words that are said in this recording:", initialvalue=s.get("text", ""), parent=self)
+        if not text:
+            return
+
+        def work():
+            fresh = psd.relabel_words(dict(s, file=self._recording_path(s)), text, self.recognizer, self.emotion_model)
+            self.catalog.add(fresh)
+            self.catalog.save()
+            return ("ok", "Updated the words. Press Build dictionary to use them.")
+
+        self._run("Reading the recording again...", work)
+
+    def _remove_sample(self):
+        s = self._current_sample()
+        if not s:
+            return
+        if s not in self.catalog.own:
+            messagebox.showinfo(TITLE, "Samples that came with Polk can be left out with the checkbox at the top instead.")
+            return
+        if messagebox.askyesno(TITLE, f"Remove {s['id']} from the catalog?"):
+            self.catalog.remove(s["id"])
+            self.catalog.save()
+            self._fill_catalog()
+
+    # ------------------------------------------------------------ helpers
+
+    @staticmethod
+    def _set_text(widget, text):
+        widget.configure(state="normal")
+        widget.delete("1.0", "end")
+        widget.insert("1.0", text)
+        widget.configure(state="disabled")
+
+    def _play(self, y, sr):
+        self._stop_audio()
+        y = np.asarray(y, dtype=np.float32)
+        if len(y) == 0:
+            return
+        peak = float(np.max(np.abs(y)))
+        if peak > 0:
+            y = 0.9 * y / peak
+        try:
+            import sounddevice as sd
+
+            sd.play(y, sr)
+            return
+        except Exception as e:
+            err = e
+        try:
+            import soundfile as sf
+
+            path = os.path.join(tempfile.gettempdir(), "polk_dictionary_preview.wav")
+            sf.write(path, y, sr)
+            if sys.platform.startswith("win"):
+                import winsound
+                winsound.PlaySound(path, winsound.SND_FILENAME | winsound.SND_ASYNC)
+                return
+            for player in ("afplay", "paplay", "aplay"):
+                if shutil.which(player):
+                    subprocess.Popen([player, path])
+                    return
+        except Exception as e:
+            err = e
+        messagebox.showerror(TITLE, f"Could not play the sound:\n{err}")
+
+    def _stop_audio(self):
+        try:
+            import sounddevice as sd
+            sd.stop()
+        except Exception:
+            pass
+
+    def _on_close(self):
+        self._stop.set()
+        self._stop_audio()
+        if self._recording is not None:
+            try:
+                self._recording[0].stop()
+            except Exception:
+                pass
+        self.destroy()
+
+
+def main():
+    SpeechDictionaryApp().mainloop()
+
+
+if __name__ == "__main__":
+    main()

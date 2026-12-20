@@ -74,6 +74,39 @@ Calls with no known meaning:
 - Song Thrush: Repeated Phrase (measured)
 - Rock Hyrax: Song (Wails, Chucks and Snorts) (measured)
 
+## Polk Speech Dictionary
+
+Polk Speech Dictionary is a second program in this repository. It learns which birdsong Polk gives to each spoken word, the way animal calls are matched to their meanings, and keeps the result as a dictionary of birdsong audio.
+
+- **Gathers human speech:** it downloads openly licensed recordings of people speaking from the internet (AudioMNIST spoken digits and CREMA-D emotional sentences), and it takes your own recordings, from files or from your microphone. Your recordings stay on your computer.
+- **Turns every word into birdsong:** speech recognition (PocketSphinx, running on your computer) finds each word and when it starts and ends, and each word is turned into birdsong with Polk's own conversion.
+- **Catalogs meaning, tone and emotion:** each sample is cataloged with what was said, its tone (pitch, how the pitch moves, loudness, pace, which words are stressed) and its emotion (anger, disgust, fear, happy, neutral or sad). For CREMA-D recordings the catalog also keeps the emotion that listeners heard. The catalog can be sorted by word, emotion, source or speaker. A misheard recording of yours can be corrected by typing its words.
+- **Finds the most common birdsong form of each word:** for each word it compares the melody of every birdsong made from it, groups the melodies that match, and keeps the form most samples share. It also keeps the next most common forms and the form the word takes in each emotion.
+- **Dictionary of birdsong audio:** the dictionary shows each word's form, how many samples and speakers use it and how emotion changes it, plays each form, and plays a person saying the word. Export writes every form as a WAV file with a CSV index.
+
+The dictionary that ships with the program was built from 11,042 recordings and covers its first 20 words: zero, one, two, three, four, five, six, seven, eight, nine, eleven, clock, happened, meeting, airplane, tomorrow, cold, jacket, stop and minutes. Gathering more samples or adding your own and pressing Build dictionary adds every word with at least 5 samples.
+
+How sure it is: speech recognition is reliable for short words and clear speech and makes mistakes on longer sentences; recordings from the internet use their known text to place each word. The emotion model names the emotion listeners heard about half the time on voices it never saw (guessing would be right one time in six), so read it as a hint.
+
+### Run Polk Speech Dictionary
+
+On Windows, unzip `Polk-Speech-Dictionary-windows.zip`, open the `Polk Speech Dictionary` folder and double-click `PolkSpeechDictionary.exe`. It opens with no console window and needs no Python. The zip also holds `Birdsong dictionary (first 20 words)`, the dictionary's birdsong as WAV files with `dictionary.csv`.
+
+From source:
+
+```
+pip install -r requirements.txt
+python polk_speech_dictionary_gui.py
+```
+
+### Speech sources and credits
+
+- [AudioMNIST](https://github.com/soerenab/AudioMNIST): 60 speakers saying the digits, MIT License. Becker, Vielhaben, Ackermann, Mueller, Lapuschkin and Samek.
+- [CREMA-D](https://github.com/CheyneyComputerScience/CREMA-D): 91 actors saying 12 sentences in six emotions, Open Database License 1.0, contents under the Database Contents License 1.0. Cao, Cooper, Keutmann, Gur, Nenkova and Verma.
+- [PocketSphinx](https://github.com/cmusphinx/pocketsphinx) and its US English model, BSD licence.
+
+No human recordings are kept in this repository. `speech_dictionary/` holds what was learned from them; see `speech_dictionary/README.md` for its licences.
+
 ## Windows: run Polk.exe
 
 1. Open this repository's **Releases** page and download `Polk-windows.zip` from the release named Polk for Windows.
@@ -148,5 +181,8 @@ The other recordings below are not included in this repository. Their spectrogra
 
 - `speech_to_birdsong_gui.py`: the program.
 - `animal_sounds/`: the bundled recordings.
+- `polk_speech_dictionary.py` and `polk_speech_dictionary_gui.py`: Polk Speech Dictionary.
+- `speech_dictionary/`: its dictionary, catalog and emotion model; `tools/build_bundled_dictionary.py` builds them.
+- `windows/dictionary_launcher.py`, `windows/PolkSpeechDictionary.spec` and `.github/workflows/speech-dictionary-exe.yml`: how PolkSpeechDictionary.exe is built and checked.
 - `windows/launcher.py` and `windows/Polk.spec`: how Polk.exe is built.
 - `.github/workflows/windows-exe.yml`: builds Polk.exe on Windows, checks that it converts a test sound, matches it and opens its window, and puts the zip on the Releases page.
