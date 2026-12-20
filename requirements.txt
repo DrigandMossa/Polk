@@ -4,4 +4,3 @@ librosa
 soundfile
 sounddevice
 matplotlib
-pocketsphinx>=5.0.4

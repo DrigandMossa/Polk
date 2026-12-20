@@ -2,8 +2,16 @@ name: Polk Speech Dictionary for Windows
 
 on:
   push:
-    branches: [speech-dictionary]
-    paths-ignore: ["README.md"]
+    branches: [main]
+    paths:
+      - "polk_speech_dictionary.py"
+      - "polk_speech_dictionary_gui.py"
+      - "speech_to_birdsong_gui.py"
+      - "speech_dictionary/**"
+      - "windows/dictionary_launcher.py"
+      - "windows/PolkSpeechDictionary.spec"
+      - "requirements-speech-dictionary.txt"
+      - ".github/workflows/speech-dictionary-exe.yml"
   workflow_dispatch:
 
 permissions:
@@ -21,7 +29,7 @@ jobs:
 
       - name: Build PolkSpeechDictionary.exe
         run: |
-          python -m pip install -r requirements.txt pyinstaller
+          python -m pip install -r requirements-speech-dictionary.txt pyinstaller
           python -m PyInstaller --noconfirm windows/PolkSpeechDictionary.spec
 
       - name: Check the program learns from the internet, has its dictionary and opens its window
@@ -79,15 +87,15 @@ jobs:
           name: Polk-Speech-Dictionary-windows
           path: Polk-Speech-Dictionary-windows.zip
 
-      - name: Keep the zip on a draft release
+      - name: Publish the zip on the Releases page
         env:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh
         run: |
-          # A draft release is seen only by people who can push to this repository.
-          # Nothing here is published; the zip is kept so it can be downloaded.
-          $rels = gh api "repos/${{ github.repository }}/releases?per_page=100" | ConvertFrom-Json
-          foreach ($r in $rels) { if ($r.draft -and $r.name -eq "Polk Speech Dictionary for Windows (draft)") { gh api -X DELETE "repos/${{ github.repository }}/releases/$($r.id)" } }
-          gh release create speech-dictionary-latest Polk-Speech-Dictionary-windows.zip --draft --target "${{ github.sha }}" `
-            --title "Polk Speech Dictionary for Windows (draft)" `
-            --notes "Draft, not published. Built from ${{ github.sha }}."
+          # The zip is larger than GitHub's 100 MB limit for files kept in a repository,
+          # so it goes on the Releases page, beside Polk for Windows.
+          try { gh release delete speech-dictionary-latest --yes --cleanup-tag 2>$null } catch { }
+          gh release create speech-dictionary-latest Polk-Speech-Dictionary-windows.zip --target "${{ github.sha }}" `
+            --title "Polk Speech Dictionary for Windows" `
+            --notes "Download Polk-Speech-Dictionary-windows.zip, unzip it, open the Polk Speech Dictionary folder and double-click PolkSpeechDictionary.exe. The Birdsong dictionary folder holds every word's birdsong as WAV files with dictionary.csv. Built from ${{ github.sha }}."
+          gh release view speech-dictionary-latest --json assets --jq '.assets[].name'

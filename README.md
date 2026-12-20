@@ -2,6 +2,8 @@
 
 Polk turns speech into birdsong. You record your voice or pick an audio file, and the program follows the pitch and rhythm of your speech, moves it up into a bird's range and sings it back as a synthesized birdsong. It then compares the birdsong's spectrogram with 54 animal calls from 44 species and shows the call that looks and sounds most like it, and what that call means to the animal when its meaning is known.
 
+This repository also holds a second program, [Polk Speech Dictionary](#polk-speech-dictionary), which builds a dictionary of the birdsong forms Polk gives to spoken words.
+
 ## What it does
 
 - **Record or load speech:** record from your microphone, or open a WAV, MP3, FLAC, OGG or M4A file.
@@ -76,7 +78,7 @@ Calls with no known meaning:
 
 ## Polk Speech Dictionary
 
-Polk Speech Dictionary is a second program in this repository. It learns which birdsong Polk gives to each spoken word, the way animal calls are matched to their meanings, and keeps the result as a dictionary of birdsong audio.
+Polk Speech Dictionary is the second program in this repository, beside Polk. It learns which birdsong Polk gives to each spoken word, the way animal calls are matched to their meanings, and keeps the result as a dictionary of birdsong audio.
 
 - **Gathers human speech:** it downloads openly licensed recordings of people speaking from the internet (AudioMNIST spoken digits and CREMA-D emotional sentences), and it takes your own recordings, from files or from your microphone. Your recordings stay on your computer.
 - **Turns every word into birdsong:** speech recognition (PocketSphinx, running on your computer) finds each word and when it starts and ends, and each word is turned into birdsong with Polk's own conversion.
@@ -90,12 +92,12 @@ How sure it is: speech recognition is reliable for short words and clear speech 
 
 ### Run Polk Speech Dictionary
 
-On Windows, unzip `Polk-Speech-Dictionary-windows.zip`, open the `Polk Speech Dictionary` folder and double-click `PolkSpeechDictionary.exe`. It opens with no console window and needs no Python. The zip also holds `Birdsong dictionary`, every word's birdsong as WAV files with `dictionary.csv`.
+On Windows, open this repository's **Releases** page and download `Polk-Speech-Dictionary-windows.zip` from the release named Polk Speech Dictionary for Windows. Unzip it, open the `Polk Speech Dictionary` folder and double-click `PolkSpeechDictionary.exe`. It opens with no console window and needs no Python. The zip also holds `Birdsong dictionary`, every word's birdsong as WAV files with `dictionary.csv`.
 
 From source:
 
 ```
-pip install -r requirements.txt
+pip install -r requirements-speech-dictionary.txt
 python polk_speech_dictionary_gui.py
 ```
 
@@ -181,7 +183,7 @@ The other recordings below are not included in this repository. Their spectrogra
 
 - `speech_to_birdsong_gui.py`: the program.
 - `animal_sounds/`: the bundled recordings.
-- `polk_speech_dictionary.py` and `polk_speech_dictionary_gui.py`: Polk Speech Dictionary.
+- `polk_speech_dictionary.py` and `polk_speech_dictionary_gui.py`: Polk Speech Dictionary. `requirements-speech-dictionary.txt` lists what it needs.
 - `speech_dictionary/`: its dictionary, catalog and emotion model; `tools/build_bundled_dictionary.py` builds them.
 - `windows/dictionary_launcher.py`, `windows/PolkSpeechDictionary.spec` and `.github/workflows/speech-dictionary-exe.yml`: how PolkSpeechDictionary.exe is built and checked.
 - `windows/launcher.py` and `windows/Polk.spec`: how Polk.exe is built.
