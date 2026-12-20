@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -78,3 +78,16 @@ jobs:
         with:
           name: Polk-Speech-Dictionary-windows
           path: Polk-Speech-Dictionary-windows.zip
+
+      - name: Keep the zip on a draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          # A draft release is seen only by people who can push to this repository.
+          # Nothing here is published; the zip is kept so it can be downloaded.
+          $rels = gh api "repos/${{ github.repository }}/releases?per_page=100" | ConvertFrom-Json
+          foreach ($r in $rels) { if ($r.draft -and $r.name -eq "Polk Speech Dictionary for Windows (draft)") { gh api -X DELETE "repos/${{ github.repository }}/releases/$($r.id)" } }
+          gh release create speech-dictionary-latest Polk-Speech-Dictionary-windows.zip --draft --target "${{ github.sha }}" `
+            --title "Polk Speech Dictionary for Windows (draft)" `
+            --notes "Draft, not published. Built from ${{ github.sha }}."
