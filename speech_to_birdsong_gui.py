@@ -326,6 +326,119 @@ def analyze_audio_features(y, sr):
     }
 
 
+
+# Unmapped / non-translated vocalizations (acoustic match only, no known meaning/translation)
+UNMAPPED_ANIMAL_REPERTOIRE = [
+    {
+        "species": "European Starling",
+        "scientific": "Sturnus vulgaris",
+        "id": "starling_mimic",
+        "name": "Complex Mimicry / Whistle Cluster",
+        "category": "Songbird — Unmapped / Acoustic Match Only",
+        "meaning": None,
+        "pitch_hz": (1600, 4800),
+        "duration_s": (0.20, 1.80),
+        "bandwidth_hz": (1400, 4000),
+        "burst_hz": 7.5,
+        "fm_hz": 26.0,
+        "keywords": ["starling", "mimic", "whistle"],
+    },
+    {
+        "species": "Humpback Whale",
+        "scientific": "Megaptera novaeangliae",
+        "id": "whale_unit",
+        "name": "Song Unit / Moan",
+        "category": "Cetacean — Unmapped / Acoustic Match Only",
+        "meaning": None,
+        "pitch_hz": (250, 1400),
+        "duration_s": (0.60, 2.50),
+        "bandwidth_hz": (200, 950),
+        "burst_hz": 1.2,
+        "fm_hz": 3.5,
+        "keywords": ["whale", "moan", "unit"],
+    },
+    {
+        "species": "Common Frog",
+        "scientific": "Rana temporaria",
+        "id": "frog_croak",
+        "name": "Low Pulsed Croak",
+        "category": "Amphibian — Unmapped / Acoustic Match Only",
+        "meaning": None,
+        "pitch_hz": (350, 1200),
+        "duration_s": (0.08, 0.45),
+        "bandwidth_hz": (300, 1100),
+        "burst_hz": 14.0,
+        "fm_hz": 8.0,
+        "keywords": ["frog", "croak"],
+    },
+    {
+        "species": "Cicada",
+        "scientific": "Cicadidae",
+        "id": "cicada_buzz",
+        "name": "High-Frequency Harmonic Buzz",
+        "category": "Insect — Unmapped / Acoustic Match Only",
+        "meaning": None,
+        "pitch_hz": (4200, 9500),
+        "duration_s": (0.30, 2.20),
+        "bandwidth_hz": (1800, 5000),
+        "burst_hz": 22.0,
+        "fm_hz": 45.0,
+        "keywords": ["cicada", "buzz"],
+    },
+    {
+        "species": "Barn Owl",
+        "scientific": "Tyto alba",
+        "id": "owl_screech",
+        "name": "Spectral Screech",
+        "category": "Raptor — Unmapped / Acoustic Match Only",
+        "meaning": None,
+        "pitch_hz": (2200, 6200),
+        "duration_s": (0.35, 1.40),
+        "bandwidth_hz": (1600, 3800),
+        "burst_hz": 3.0,
+        "fm_hz": 15.0,
+        "keywords": ["owl", "screech"],
+    },
+]
+
+
+def _score_repertoire(features, repertoire):
+    cent = features["centroid"]
+    bw = features["bandwidth"]
+    dur = features["active_dur"]
+
+    best = None
+    best_score = -1.0
+    for entry in repertoire:
+        p_lo, p_hi = entry["pitch_hz"]
+        p_mid = 0.5 * (p_lo + p_hi)
+        p_span = max(400.0, p_hi - p_lo)
+        pitch_score = max(0.0, 1.0 - abs(cent - p_mid) / (p_span * 1.6))
+
+        b_lo, b_hi = entry["bandwidth_hz"]
+        b_mid = 0.5 * (b_lo + b_hi)
+        b_span = max(400.0, b_hi - b_lo)
+        bw_score = max(0.0, 1.0 - abs(bw - b_mid) / (b_span * 1.8))
+
+        d_lo, d_hi = entry["duration_s"]
+        d_mid = 0.5 * (d_lo + d_hi)
+        d_span = max(0.15, d_hi - d_lo)
+        dur_score = max(0.0, 1.0 - abs(dur - d_mid) / (d_span * 3.0))
+
+        score = 0.50 * pitch_score + 0.30 * bw_score + 0.20 * dur_score
+        if score > best_score:
+            best_score = score
+            best = entry
+
+    confidence = int(round(max(15, min(98, best_score * 100))))
+    return best, confidence
+
+
+def match_unmapped_animal_call_type(features):
+    """Score the altered audio against unmapped / non-translated animal vocalizations."""
+    return _score_repertoire(features, UNMAPPED_ANIMAL_REPERTOIRE)
+
+
 def match_animal_call_type(features):
     """Score the altered audio against the multi-species bioacoustic repertoire."""
     cent = features["centroid"]
@@ -411,7 +524,7 @@ def fetch_xeno_canto_zebra_finch(call_entry, max_results=6):
 class BirdsongGUI(tk.Tk):
     def __init__(self):
         super().__init__()
-        self.title("Speech to Birdsong — Multi-Species Bioacoustic Matcher (v10)")
+        self.title("Speech to Birdsong — Mapped + Unmapped Animal Matcher (v11)")
         self.geometry("1120x780")
         self.minsize(980, 680)
 
@@ -442,6 +555,9 @@ class BirdsongGUI(tk.Tk):
         self.matched_sr = self.sr
         self.matched_info = None
         self.matched_temp_file = os.path.join(tempfile.gettempdir(), "matched_zebra_finch.mp3")
+        self.unmapped_audio = None
+        self.unmapped_sr = self.sr
+        self.unmapped_volume = tk.DoubleVar(value=1.0)
         self._play_proc = None
         self._out_stream = None
         self._play_lock = threading.Lock()
@@ -635,6 +751,70 @@ class BirdsongGUI(tk.Tk):
             justify="left",
         )
         self.match_source.pack(anchor="w", pady=(3, 0))
+
+        # Unmapped / non-translated closest animal audio section
+        unmapped_frame = ttk.LabelFrame(
+            self,
+            text="Closest Unmapped / Non-Translated Animal Audio (Acoustic Match Only)",
+            padding=8,
+        )
+        unmapped_frame.pack(fill="x", padx=14, pady=(0, 6))
+
+        unmapped_top = ttk.Frame(unmapped_frame)
+        unmapped_top.pack(fill="x")
+
+        self.unmapped_title = ttk.Label(
+            unmapped_top,
+            text="No unmapped match yet — convert audio to find the closest untranslated vocalization.",
+            font=("Segoe UI", 10, "bold"),
+        )
+        self.unmapped_title.pack(side="left", anchor="w")
+
+        unmapped_ctrl = ttk.Frame(unmapped_top)
+        unmapped_ctrl.pack(side="right")
+
+        self.play_unmapped_btn = ttk.Button(
+            unmapped_ctrl,
+            text="▶ Play Unmapped Animal",
+            command=self._play_unmapped,
+            state="disabled",
+        )
+        self.play_unmapped_btn.pack(side="left", padx=(0, 8))
+
+        ttk.Label(unmapped_ctrl, text="Vol:", font=("Segoe UI", 8)).pack(side="left")
+        self.unmapped_pct_lbl = ttk.Label(unmapped_ctrl, text="100%", width=4, font=("Segoe UI", 8))
+        unmapped_slider = ttk.Scale(
+            unmapped_ctrl,
+            from_=0.0,
+            to=2.0,
+            variable=self.unmapped_volume,
+            orient="horizontal",
+            length=130,
+            command=lambda val: self._on_volume_change("unmapped", self.unmapped_volume, self.unmapped_pct_lbl, val),
+        )
+        unmapped_slider.pack(side="left", padx=4)
+        self.unmapped_pct_lbl.pack(side="left")
+        self._bind_smooth_scale(
+            unmapped_slider,
+            self.unmapped_volume,
+            0.0,
+            2.0,
+            on_change=lambda val: self._on_volume_change("unmapped", self.unmapped_volume, self.unmapped_pct_lbl, val),
+        )
+        self.unmapped_volume.trace_add(
+            "write",
+            lambda *_: self._on_volume_change("unmapped", self.unmapped_volume, self.unmapped_pct_lbl),
+        )
+
+        self.unmapped_detail = ttk.Label(
+            unmapped_frame,
+            text="",
+            font=("Segoe UI", 9),
+            foreground="#444444",
+            wraplength=1040,
+            justify="left",
+        )
+        self.unmapped_detail.pack(anchor="w", pady=(3, 0))
 
         # Status bar
         status_bar = ttk.Label(
@@ -913,6 +1093,7 @@ class BirdsongGUI(tk.Tk):
         self.convert_btn.config(state="disabled")
         self.play_btn.config(state="disabled")
         self.play_match_btn.config(state="disabled")
+        self.play_unmapped_btn.config(state="disabled")
         self.open_btn.config(state="disabled")
         self.progress.start(12)
         self.status_text.set("Synthesizing birdsong and querying public zebra finch audio...")
@@ -987,6 +1168,26 @@ class BirdsongGUI(tk.Tk):
                 if not xc_err:
                     xc_err = "Using synthesized reference Zebra Finch call (offline/API fallback)."
 
+            unmapped_entry, unmapped_conf = match_unmapped_animal_call_type(features)
+            import numpy as np
+            nyq_cap = max(2000.0, (self.sr * 0.5) - 500.0)
+            u_lo, u_hi = unmapped_entry["pitch_hz"]
+            u_lo = min(float(u_lo), nyq_cap * 0.7)
+            u_hi = min(float(u_hi), nyq_cap)
+            ud_lo, ud_hi = unmapped_entry["duration_s"]
+            u_dur = float(np.clip(features["active_dur"], max(0.25, ud_lo), min(2.2, max(ud_hi, 0.8))))
+            t_u = np.linspace(0, u_dur, int(self.sr * u_dur), endpoint=False)
+            f_u = np.linspace(u_lo, u_hi, len(t_u))
+            fm_u = 1.0 + 0.05 * np.sin(2.0 * np.pi * float(unmapped_entry.get("fm_hz", 12.0)) * t_u)
+            phase_u = 2.0 * np.pi * np.cumsum(f_u * fm_u) / self.sr
+            burst_u = 0.5 + 0.5 * np.sin(2.0 * np.pi * float(unmapped_entry.get("burst_hz", 6.0)) * t_u)
+            env_u = np.hanning(len(t_u)) * (burst_u ** 1.3)
+            u_y = (np.sin(phase_u) + 0.25 * np.sin(2.0 * phase_u)) * env_u
+            if np.max(np.abs(u_y)) > 0:
+                u_y = (0.85 * u_y / np.max(np.abs(u_y))).astype(np.float32)
+            self.unmapped_audio = u_y
+            self.unmapped_sr = self.sr
+
             self.after(
                 0,
                 self._on_success,
@@ -998,17 +1199,33 @@ class BirdsongGUI(tk.Tk):
                 xc_info,
                 xc_err,
                 matched_ready,
+                unmapped_entry,
+                unmapped_conf,
             )
         except Exception as exc:
             self.after(0, self._on_error, str(exc))
 
-    def _on_success(self, out_path, duration, features, call_entry, confidence, xc_info, xc_err, matched_ready):
+    def _on_success(
+        self,
+        out_path,
+        duration,
+        features,
+        call_entry,
+        confidence,
+        xc_info,
+        xc_err,
+        matched_ready,
+        unmapped_entry=None,
+        unmapped_conf=0,
+    ):
         self.progress.stop()
         self.convert_btn.config(state="normal")
         self.play_btn.config(state="normal")
         self.open_btn.config(state="normal")
         if matched_ready:
             self.play_match_btn.config(state="normal")
+        if self.unmapped_audio is not None and len(self.unmapped_audio) > 0:
+            self.play_unmapped_btn.config(state="normal")
 
         # Update 3-column side-by-side waveforms & spectrograms
         self._update_plots(
@@ -1045,6 +1262,20 @@ class BirdsongGUI(tk.Tk):
                 text=(
                     f"Online lookup note: Could not pull live xeno-canto audio ({xc_err or 'offline'}). "
                     f"Shown translation uses the local mapped zebra finch repertoire (Elie & Theunissen / Zann)."
+                )
+            )
+
+        if unmapped_entry is not None:
+            self.unmapped_title.config(
+                text=(
+                    f"Closest Unmapped Match: {unmapped_entry['species']} ({unmapped_entry['scientific']}) "
+                    f"— {unmapped_entry['name']}  [{unmapped_entry['category']}]  ({unmapped_conf}% acoustic fit)"
+                )
+            )
+            self.unmapped_detail.config(
+                text=(
+                    "Translation / Meaning: None documented / unmapped (acoustic similarity only). "
+                    f"Target band ~{unmapped_entry['pitch_hz'][0]}–{unmapped_entry['pitch_hz'][1]} Hz."
                 )
             )
 
@@ -1101,6 +1332,17 @@ class BirdsongGUI(tk.Tk):
             label="matched animal audio",
             track="match",
             volume=self.match_volume.get(),
+        )
+
+    def _play_unmapped(self):
+        unmapped_wav = os.path.join(tempfile.gettempdir(), "speech_to_birdsong_unmapped_preview.wav")
+        self._play_samples(
+            self.unmapped_audio,
+            self.unmapped_sr,
+            wav_path=unmapped_wav,
+            label="unmapped animal audio",
+            track="unmapped",
+            volume=self.unmapped_volume.get(),
         )
 
     def _play_samples(self, samples, sr, wav_path=None, label="audio", track=None, volume=1.0):

@@ -74,6 +74,9 @@ def self_check(out_path):
         entry, confidence = app.match_animal_call_type(features)
         result["match"] = entry["name"]
         result["confidence"] = confidence
+        unmapped, unmapped_conf = app.match_unmapped_animal_call_type(features)
+        result["unmapped_match"] = unmapped["name"]
+        result["unmapped_confidence"] = unmapped_conf
         result["convert_seconds"] = round(time.time() - start, 1)
         try:
             import sounddevice as sd
