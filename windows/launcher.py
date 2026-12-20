@@ -70,13 +70,13 @@ def self_check(out_path):
         bird = app.synthesize_birdsong(y2, sr2)
         result["birdsong_seconds"] = round(len(bird) / sr2, 2)
         result["birdsong_peak"] = round(float(np.max(np.abs(bird))), 3)
-        features = app.analyze_audio_features(bird, sr2)
-        entry, confidence = app.match_animal_call_type(features)
-        result["match"] = entry["name"]
-        result["confidence"] = confidence
-        unmapped, unmapped_conf = app.match_unmapped_animal_call_type(features)
-        result["unmapped_match"] = unmapped["name"]
-        result["unmapped_confidence"] = unmapped_conf
+        ranked = app.rank_by_spectrogram(bird, sr2, app.ANIMAL_REPERTOIRE)
+        unmapped = app.rank_by_spectrogram(bird, sr2, app.UNMAPPED_ANIMAL_REPERTOIRE)
+        result["calls_in_libraries"] = [len(app.ANIMAL_REPERTOIRE), len(app.UNMAPPED_ANIMAL_REPERTOIRE)]
+        result["match"] = ranked[0][0]["name"] + " (" + ranked[0][0]["species"] + ")"
+        result["confidence"] = ranked[0][1]
+        result["unmapped_match"] = unmapped[0][0]["name"] + " (" + unmapped[0][0]["species"] + ")"
+        result["unmapped_confidence"] = unmapped[0][1]
         result["convert_seconds"] = round(time.time() - start, 1)
         try:
             import sounddevice as sd
@@ -90,7 +90,10 @@ def self_check(out_path):
         def finish():
             try:
                 gui.orig_audio, gui.bird_audio = y2, bird
-                gui._update_plots(orig_y=y2, orig_sr=sr2, bird_y=bird, bird_sr=sr2)
+                gui.matched_audio = app.reference_audio(ranked[0][0], sr2)
+                gui.matched_segment = ranked[0][2]
+                gui.unmapped_audio = app.reference_audio(unmapped[0][0], sr2)
+                gui._on_success(in_wav, len(bird) / sr2, app.analyze_audio_features(bird, sr2), ranked, unmapped)
                 gui.update()
                 result["window_title"] = gui.title()
                 result["window_size"] = [gui.winfo_width(), gui.winfo_height()]

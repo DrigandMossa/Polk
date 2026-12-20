@@ -1,12 +1,10 @@
 import os
 import sys
-import json
 import tempfile
 import threading
 import subprocess
-import urllib.request
-import urllib.parse
 import shutil
+import zlib
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 
@@ -30,6 +28,7 @@ ANIMAL_REPERTOIRE = [
         "burst_hz": 5.5,
         "fm_hz": 24.0,
         "keywords": ["distance", "long", "contact", "loud", "call"],
+        "contour": 'up-down', "notes": 1, "harmonics": 5, "noise": 0.05,
     },
     {
         "species": "Zebra Finch",
@@ -44,6 +43,7 @@ ANIMAL_REPERTOIRE = [
         "burst_hz": 8.0,
         "fm_hz": 30.0,
         "keywords": ["tet", "short", "contact", "group"],
+        "contour": 'flat', "notes": 1, "harmonics": 4, "noise": 0.05,
     },
     {
         "species": "Zebra Finch",
@@ -58,6 +58,7 @@ ANIMAL_REPERTOIRE = [
         "burst_hz": 6.5,
         "fm_hz": 28.0,
         "keywords": ["song", "motif", "courtship"],
+        "contour": 'down-up', "notes": 6, "harmonics": 4, "noise": 0.15,
     },
     # Black-capped Chickadee (Poecile atricapillus)
     {
@@ -73,6 +74,7 @@ ANIMAL_REPERTOIRE = [
         "burst_hz": 7.0,
         "fm_hz": 18.0,
         "keywords": ["chickadee", "alarm", "mobbing"],
+        "contour": 'fall', "notes": 4, "harmonics": 3, "noise": 0.3,
     },
     {
         "species": "Black-capped Chickadee",
@@ -87,6 +89,7 @@ ANIMAL_REPERTOIRE = [
         "burst_hz": 2.0,
         "fm_hz": 6.0,
         "keywords": ["fee-bee", "territory"],
+        "contour": 'steps_down', "notes": 2, "note_on": 0.85, "harmonics": 1, "noise": 0.0,
     },
     # Northern Cardinal (Cardinalis cardinalis)
     {
@@ -102,6 +105,7 @@ ANIMAL_REPERTOIRE = [
         "burst_hz": 5.0,
         "fm_hz": 14.0,
         "keywords": ["chip", "cardinal"],
+        "contour": 'fall', "notes": 1, "harmonics": 1, "noise": 0.1,
     },
     # Bottlenose Dolphin (Tursiops truncatus)
     {
@@ -117,6 +121,7 @@ ANIMAL_REPERTOIRE = [
         "burst_hz": 3.5,
         "fm_hz": 12.0,
         "keywords": ["whistle", "dolphin", "signature"],
+        "contour": 'wobble', "notes": 1, "harmonics": 1, "noise": 0.0,
     },
     # Gunnison's Prairie Dog (Cynomys gunnisoni)
     {
@@ -132,6 +137,7 @@ ANIMAL_REPERTOIRE = [
         "burst_hz": 6.0,
         "fm_hz": 10.0,
         "keywords": ["bark", "prairie dog", "alarm"],
+        "contour": 'up-down', "notes": 1, "harmonics": 4, "noise": 0.2,
     },
     # Domestic Cat (Felis catus)
     {
@@ -147,8 +153,251 @@ ANIMAL_REPERTOIRE = [
         "burst_hz": 2.5,
         "fm_hz": 5.0,
         "keywords": ["meow", "cat", "request"],
+        "contour": 'up-down', "notes": 1, "harmonics": 6, "noise": 0.05,
     },
 ]
+
+
+# More animal calls with documented meanings. Pitch, length and shape are approximate
+# values from published descriptions; the program builds each call from them.
+# Optional shape fields: contour ("rise", "fall", "flat", "up-down", "down-up", "wobble",
+# "sweep_up", "sweep_down", "steps_up", "steps_down"), notes (syllables), note_on (share of
+# each syllable that sounds), harmonics (overtones), noise (0 = pure tone, 1 = pure noise).
+ANIMAL_REPERTOIRE += [
+    {
+        "species": "Vervet Monkey", "scientific": "Chlorocebus pygerythrus", "id": "vervet_leopard",
+        "name": "Leopard Alarm Bark", "category": "Primate — Referential Alarm",
+        "meaning": "Signals a leopard or other big cat; listeners run up into the trees ('Leopard! Climb!').",
+        "pitch_hz": (500, 2500), "duration_s": (0.30, 0.90), "bandwidth_hz": (800, 2500),
+        "burst_hz": 0.0, "fm_hz": 6.0, "keywords": ["vervet", "leopard", "alarm"],
+        "contour": "up-down", "notes": 3, "harmonics": 4, "noise": 0.45,
+    },
+    {
+        "species": "Vervet Monkey", "scientific": "Chlorocebus pygerythrus", "id": "vervet_eagle",
+        "name": "Eagle Alarm Chutter", "category": "Primate — Referential Alarm",
+        "meaning": "Signals an eagle overhead; listeners look up and dive into bushes ('Eagle! Take cover!').",
+        "pitch_hz": (400, 2000), "duration_s": (0.40, 1.20), "bandwidth_hz": (700, 2000),
+        "burst_hz": 0.0, "fm_hz": 5.0, "keywords": ["vervet", "eagle", "alarm"],
+        "contour": "flat", "notes": 8, "harmonics": 3, "noise": 0.5,
+    },
+    {
+        "species": "Vervet Monkey", "scientific": "Chlorocebus pygerythrus", "id": "vervet_snake",
+        "name": "Snake Alarm Chutter", "category": "Primate — Referential Alarm",
+        "meaning": "Signals a snake; listeners stand up and scan the ground ('Snake! Look down!').",
+        "pitch_hz": (1000, 3500), "duration_s": (0.40, 1.50), "bandwidth_hz": (1200, 3000),
+        "burst_hz": 0.0, "fm_hz": 5.0, "keywords": ["vervet", "snake", "alarm"],
+        "contour": "flat", "notes": 12, "harmonics": 2, "noise": 0.55,
+    },
+    {
+        "species": "Meerkat", "scientific": "Suricata suricatta", "id": "meerkat_aerial",
+        "name": "Aerial Predator Alarm", "category": "Mammal — Referential Alarm",
+        "meaning": "Warns of a bird of prey; group members run to the nearest bolt hole ('Danger from the sky!').",
+        "pitch_hz": (800, 3000), "duration_s": (0.15, 0.50), "bandwidth_hz": (900, 2600),
+        "burst_hz": 0.0, "fm_hz": 8.0, "keywords": ["meerkat", "alarm", "aerial"],
+        "contour": "fall", "notes": 1, "harmonics": 5, "noise": 0.3,
+    },
+    {
+        "species": "Japanese Tit", "scientific": "Parus minor", "id": "japanese_tit_jar",
+        "name": "Jar-Jar Snake Alarm", "category": "Songbird — Referential Alarm",
+        "meaning": "Signals a snake near the nest; other tits come close and scan the ground ('Snake!').",
+        "pitch_hz": (2500, 7000), "duration_s": (0.40, 1.20), "bandwidth_hz": (2500, 5000),
+        "burst_hz": 0.0, "fm_hz": 10.0, "keywords": ["tit", "snake", "alarm"],
+        "contour": "flat", "notes": 6, "harmonics": 2, "noise": 0.6,
+    },
+    {
+        "species": "Domestic Chicken", "scientific": "Gallus gallus domesticus", "id": "chicken_aerial",
+        "name": "Aerial Alarm Scream", "category": "Bird — Referential Alarm",
+        "meaning": "Drawn-out scream given when a hawk flies over; hens crouch and look up ('Hawk overhead!').",
+        "pitch_hz": (2500, 4000), "duration_s": (0.30, 1.00), "bandwidth_hz": (800, 2000),
+        "burst_hz": 0.0, "fm_hz": 12.0, "keywords": ["chicken", "hawk", "alarm"],
+        "contour": "flat", "notes": 1, "harmonics": 2, "noise": 0.25,
+    },
+    {
+        "species": "Domestic Chicken", "scientific": "Gallus gallus domesticus", "id": "chicken_food",
+        "name": "Food Call (Tidbitting)", "category": "Bird — Food Announcement",
+        "meaning": "Rapid 'tuk-tuk' given by roosters on finding food, calling hens over ('Food here!').",
+        "pitch_hz": (300, 1200), "duration_s": (0.40, 1.50), "bandwidth_hz": (500, 1500),
+        "burst_hz": 0.0, "fm_hz": 4.0, "keywords": ["chicken", "food", "tuk"],
+        "contour": "fall", "notes": 6, "harmonics": 6, "noise": 0.15,
+    },
+    {
+        "species": "Domestic Dog", "scientific": "Canis familiaris", "id": "dog_bark",
+        "name": "Alert Bark", "category": "Carnivore — Alert / Disturbance",
+        "meaning": "Short, harsh bark at a stranger or sudden noise ('Someone's here / I noticed that').",
+        "pitch_hz": (300, 2000), "duration_s": (0.10, 0.40), "bandwidth_hz": (800, 2500),
+        "burst_hz": 0.0, "fm_hz": 5.0, "keywords": ["dog", "bark", "alert"],
+        "contour": "up-down", "notes": 1, "harmonics": 6, "noise": 0.35,
+    },
+    {
+        "species": "Domestic Dog", "scientific": "Canis familiaris", "id": "dog_growl",
+        "name": "Warning Growl", "category": "Carnivore — Threat / Warning",
+        "meaning": "Low, rumbling growl that warns another animal or a person to back off ('Stay away from this').",
+        "pitch_hz": (80, 600), "duration_s": (0.60, 2.50), "bandwidth_hz": (300, 1200),
+        "burst_hz": 25.0, "fm_hz": 3.0, "keywords": ["dog", "growl", "warning"],
+        "contour": "flat", "notes": 1, "harmonics": 10, "noise": 0.4,
+    },
+    {
+        "species": "Domestic Cat", "scientific": "Felis catus", "id": "cat_hiss",
+        "name": "Defensive Hiss", "category": "Carnivore — Defensive Threat",
+        "meaning": "Broadband hiss of a frightened or cornered cat ('Back off, I will defend myself').",
+        "pitch_hz": (2000, 9000), "duration_s": (0.40, 1.20), "bandwidth_hz": (4000, 8000),
+        "burst_hz": 0.0, "fm_hz": 0.0, "keywords": ["cat", "hiss", "threat"],
+        "contour": "flat", "notes": 1, "harmonics": 0, "noise": 1.0,
+    },
+    {
+        "species": "Gray Wolf", "scientific": "Canis lupus", "id": "wolf_howl",
+        "name": "Howl", "category": "Carnivore — Long-Distance Contact",
+        "meaning": "Long, smooth call that rallies the pack and marks territory to rival packs ('Gather here / This is our ground').",
+        "pitch_hz": (150, 1100), "duration_s": (1.50, 3.00), "bandwidth_hz": (300, 1500),
+        "burst_hz": 0.0, "fm_hz": 5.0, "keywords": ["wolf", "howl"],
+        "contour": "up-down", "notes": 1, "harmonics": 4, "noise": 0.02,
+    },
+    {
+        "species": "Common Loon", "scientific": "Gavia immer", "id": "loon_wail",
+        "name": "Wail", "category": "Waterbird — Contact",
+        "meaning": "Haunting two- or three-note call used to find a mate or chick ('Where are you?').",
+        "pitch_hz": (600, 1600), "duration_s": (1.50, 3.00), "bandwidth_hz": (300, 1200),
+        "burst_hz": 0.0, "fm_hz": 4.0, "keywords": ["loon", "wail"],
+        "contour": "steps_up", "notes": 3, "note_on": 0.95, "harmonics": 4, "noise": 0.02,
+    },
+    {
+        "species": "Common Loon", "scientific": "Gavia immer", "id": "loon_tremolo",
+        "name": "Tremolo", "category": "Waterbird — Alarm / Distress",
+        "meaning": "Wavering, laugh-like call given when disturbed or alarmed ('I am threatened, stay away').",
+        "pitch_hz": (900, 2200), "duration_s": (0.80, 2.00), "bandwidth_hz": (500, 1600),
+        "burst_hz": 0.0, "fm_hz": 6.0, "keywords": ["loon", "tremolo", "alarm"],
+        "contour": "flat", "notes": 10, "harmonics": 3, "noise": 0.05,
+    },
+    {
+        "species": "Blue Jay", "scientific": "Cyanocitta cristata", "id": "blue_jay_jeer",
+        "name": "Jeer Call", "category": "Songbird — Mobbing / Alarm",
+        "meaning": "Harsh, loud 'jay' that rallies other birds to mob a hawk or owl ('Predator here, everyone gather!').",
+        "pitch_hz": (1500, 5000), "duration_s": (0.20, 0.60), "bandwidth_hz": (2000, 4500),
+        "burst_hz": 0.0, "fm_hz": 8.0, "keywords": ["jay", "jeer", "mobbing"],
+        "contour": "fall", "notes": 2, "harmonics": 4, "noise": 0.45,
+    },
+    {
+        "species": "Mourning Dove", "scientific": "Zenaida macroura", "id": "mourning_dove_coo",
+        "name": "Perch Coo", "category": "Dove — Courtship / Advertising",
+        "meaning": "Soft, mournful 'coo-OO-oo-oo-oo' sung by males looking for a mate ('Available, looking for a partner').",
+        "pitch_hz": (300, 700), "duration_s": (2.00, 3.00), "bandwidth_hz": (150, 500),
+        "burst_hz": 0.0, "fm_hz": 3.0, "keywords": ["dove", "coo", "courtship"],
+        "contour": "up-down", "notes": 5, "harmonics": 2, "noise": 0.0,
+    },
+    {
+        "species": "Red-winged Blackbird", "scientific": "Agelaius phoeniceus", "id": "redwing_song",
+        "name": "Conk-la-ree Song", "category": "Songbird — Territory",
+        "meaning": "Gurgling song ending in a trill, sung from a perch to claim a marsh territory ('This patch is mine').",
+        "pitch_hz": (1500, 5500), "duration_s": (0.80, 1.40), "bandwidth_hz": (1500, 4500),
+        "burst_hz": 30.0, "fm_hz": 20.0, "keywords": ["blackbird", "territory", "song"],
+        "contour": "rise", "notes": 3, "harmonics": 2, "noise": 0.2,
+    },
+    {
+        "species": "Killdeer", "scientific": "Charadrius vociferus", "id": "killdeer_alarm",
+        "name": "Kill-deer Alarm Call", "category": "Shorebird — Alarm / Nest Defense",
+        "meaning": "Loud, repeated 'kill-dee' given when an intruder nears the nest ('Danger, keep away from my eggs').",
+        "pitch_hz": (2500, 4500), "duration_s": (0.30, 0.60), "bandwidth_hz": (800, 2000),
+        "burst_hz": 0.0, "fm_hz": 10.0, "keywords": ["killdeer", "alarm", "nest"],
+        "contour": "fall", "notes": 2, "harmonics": 2, "noise": 0.05,
+    },
+    {
+        "species": "American Bullfrog", "scientific": "Lithobates catesbeianus", "id": "bullfrog_call",
+        "name": "Advertisement Call", "category": "Amphibian — Courtship / Territory",
+        "meaning": "Deep 'jug-o-rum' given by males to attract females and warn other males ('Big male here').",
+        "pitch_hz": (100, 400), "duration_s": (0.50, 1.20), "bandwidth_hz": (200, 800),
+        "burst_hz": 12.0, "fm_hz": 3.0, "keywords": ["bullfrog", "frog", "advertisement"],
+        "contour": "flat", "notes": 1, "harmonics": 8, "noise": 0.1,
+    },
+    {
+        "species": "Spring Peeper", "scientific": "Pseudacris crucifer", "id": "peeper_peep",
+        "name": "Peep Advertisement Call", "category": "Amphibian — Courtship",
+        "meaning": "High, rising 'peep' repeated by males in spring choruses to attract females ('Here I am, choose me').",
+        "pitch_hz": (2500, 3300), "duration_s": (0.10, 0.25), "bandwidth_hz": (300, 900),
+        "burst_hz": 0.0, "fm_hz": 0.0, "keywords": ["peeper", "frog", "peep"],
+        "contour": "rise", "notes": 1, "harmonics": 1, "noise": 0.0,
+    },
+    {
+        "species": "Fall Field Cricket", "scientific": "Gryllus pennsylvanicus", "id": "cricket_song",
+        "name": "Calling Song", "category": "Insect — Courtship",
+        "meaning": "Rhythmic chirps made by males rubbing their wings together to attract females ('Come find me').",
+        "pitch_hz": (4000, 5200), "duration_s": (0.30, 1.00), "bandwidth_hz": (300, 1200),
+        "burst_hz": 30.0, "fm_hz": 0.0, "keywords": ["cricket", "chirp", "insect"],
+        "contour": "flat", "notes": 4, "note_on": 0.5, "harmonics": 1, "noise": 0.05,
+    },
+    {
+        "species": "Western Diamondback Rattlesnake", "scientific": "Crotalus atrox", "id": "rattlesnake_rattle",
+        "name": "Rattle", "category": "Reptile — Warning",
+        "meaning": "Buzzing rattle shaken at a threat ('Back off or I will strike').",
+        "pitch_hz": (2500, 10000), "duration_s": (1.00, 3.00), "bandwidth_hz": (4000, 9000),
+        "burst_hz": 50.0, "fm_hz": 0.0, "keywords": ["rattlesnake", "rattle", "warning"],
+        "contour": "flat", "notes": 1, "harmonics": 0, "noise": 1.0,
+    },
+    {
+        "species": "Laughing Kookaburra", "scientific": "Dacelo novaeguineae", "id": "kookaburra_laugh",
+        "name": "Laugh Chorus", "category": "Kingfisher — Territory",
+        "meaning": "Raucous rising and falling laugh given by family groups at dawn and dusk to claim territory ('This family owns this land').",
+        "pitch_hz": (500, 3000), "duration_s": (1.50, 3.00), "bandwidth_hz": (1000, 3000),
+        "burst_hz": 0.0, "fm_hz": 6.0, "keywords": ["kookaburra", "laugh", "territory"],
+        "contour": "up-down", "notes": 10, "harmonics": 4, "noise": 0.3,
+    },
+    {
+        "species": "Koala", "scientific": "Phascolarctos cinereus", "id": "koala_bellow",
+        "name": "Male Bellow", "category": "Marsupial — Mating / Size Advertisement",
+        "meaning": "Very deep snoring-and-belching bellow by males that tells females and rivals how big he is.",
+        "pitch_hz": (60, 400), "duration_s": (1.50, 3.00), "bandwidth_hz": (300, 1500),
+        "burst_hz": 3.0, "fm_hz": 2.0, "keywords": ["koala", "bellow", "mating"],
+        "contour": "flat", "notes": 1, "harmonics": 15, "noise": 0.3,
+    },
+    {
+        "species": "Red Deer", "scientific": "Cervus elaphus", "id": "red_deer_roar",
+        "name": "Rutting Roar", "category": "Deer — Mating / Rivalry",
+        "meaning": "Deep roar by stags in the autumn rut that tells rivals and hinds how big and fit he is.",
+        "pitch_hz": (100, 400), "duration_s": (1.00, 2.50), "bandwidth_hz": (300, 1500),
+        "burst_hz": 0.0, "fm_hz": 3.0, "keywords": ["deer", "roar", "rut"],
+        "contour": "up-down", "notes": 1, "harmonics": 12, "noise": 0.35,
+    },
+    {
+        "species": "Mantled Howler Monkey", "scientific": "Alouatta palliata", "id": "howler_howl",
+        "name": "Howl", "category": "Primate — Spacing / Territory",
+        "meaning": "Loud, roaring call heard far through the forest that keeps rival troops apart ('This part of the forest is taken').",
+        "pitch_hz": (300, 1200), "duration_s": (1.00, 3.00), "bandwidth_hz": (600, 2000),
+        "burst_hz": 8.0, "fm_hz": 3.0, "keywords": ["howler", "monkey", "roar"],
+        "contour": "up-down", "notes": 1, "harmonics": 6, "noise": 0.55,
+    },
+    {
+        "species": "Lar Gibbon", "scientific": "Hylobates lar", "id": "gibbon_great_call",
+        "name": "Great Call", "category": "Primate — Pair Bond / Territory",
+        "meaning": "Rising, speeding-up whoops sung by a mated female, often in duet with her mate, to bond and claim territory.",
+        "pitch_hz": (500, 1600), "duration_s": (1.50, 3.00), "bandwidth_hz": (400, 1200),
+        "burst_hz": 0.0, "fm_hz": 4.0, "keywords": ["gibbon", "great call", "duet"],
+        "contour": "rise", "notes": 8, "harmonics": 2, "noise": 0.0,
+    },
+    {
+        "species": "Horse", "scientific": "Equus ferus caballus", "id": "horse_whinny",
+        "name": "Whinny (Neigh)", "category": "Mammal — Separation / Contact",
+        "meaning": "Long, shaking call given when separated from companions ('Where are you? I'm here').",
+        "pitch_hz": (400, 1500), "duration_s": (1.00, 2.00), "bandwidth_hz": (500, 2000),
+        "burst_hz": 12.0, "fm_hz": 10.0, "keywords": ["horse", "whinny", "neigh"],
+        "contour": "fall", "notes": 1, "harmonics": 6, "noise": 0.1,
+    },
+    {
+        "species": "Domestic Cow", "scientific": "Bos taurus", "id": "cow_moo",
+        "name": "Mother–Calf Contact Moo", "category": "Mammal — Contact / Identity",
+        "meaning": "Low, long moo between a cow and her calf that carries each one's identity ('I'm your mother / come here').",
+        "pitch_hz": (80, 300), "duration_s": (1.00, 2.50), "bandwidth_hz": (200, 900),
+        "burst_hz": 0.0, "fm_hz": 2.0, "keywords": ["cow", "moo", "calf"],
+        "contour": "up-down", "notes": 1, "harmonics": 10, "noise": 0.05,
+    },
+    {
+        "species": "Rhesus Macaque", "scientific": "Macaca mulatta", "id": "macaque_coo",
+        "name": "Coo Call", "category": "Primate — Contact",
+        "meaning": "Soft, tonal call that keeps group members in touch while foraging ('I'm over here').",
+        "pitch_hz": (300, 900), "duration_s": (0.20, 0.60), "bandwidth_hz": (300, 1000),
+        "burst_hz": 0.0, "fm_hz": 4.0, "keywords": ["macaque", "coo", "contact"],
+        "contour": "up-down", "notes": 1, "harmonics": 5, "noise": 0.03,
+    },
+]
+
 
 def check_and_install_dependencies():
     missing = []
@@ -342,6 +591,7 @@ UNMAPPED_ANIMAL_REPERTOIRE = [
         "burst_hz": 7.5,
         "fm_hz": 26.0,
         "keywords": ["starling", "mimic", "whistle"],
+        "contour": 'wobble', "notes": 5, "harmonics": 2, "noise": 0.15,
     },
     {
         "species": "Humpback Whale",
@@ -356,6 +606,7 @@ UNMAPPED_ANIMAL_REPERTOIRE = [
         "burst_hz": 1.2,
         "fm_hz": 3.5,
         "keywords": ["whale", "moan", "unit"],
+        "contour": 'up-down', "notes": 1, "harmonics": 4, "noise": 0.05,
     },
     {
         "species": "Common Frog",
@@ -370,6 +621,7 @@ UNMAPPED_ANIMAL_REPERTOIRE = [
         "burst_hz": 14.0,
         "fm_hz": 8.0,
         "keywords": ["frog", "croak"],
+        "contour": 'flat', "notes": 1, "harmonics": 6, "noise": 0.25,
     },
     {
         "species": "Cicada",
@@ -384,6 +636,7 @@ UNMAPPED_ANIMAL_REPERTOIRE = [
         "burst_hz": 22.0,
         "fm_hz": 45.0,
         "keywords": ["cicada", "buzz"],
+        "contour": 'flat', "notes": 1, "harmonics": 1, "noise": 0.7,
     },
     {
         "species": "Barn Owl",
@@ -398,133 +651,359 @@ UNMAPPED_ANIMAL_REPERTOIRE = [
         "burst_hz": 3.0,
         "fm_hz": 15.0,
         "keywords": ["owl", "screech"],
+        "contour": 'fall', "notes": 1, "harmonics": 2, "noise": 0.8,
     },
 ]
 
 
-def _score_repertoire(features, repertoire):
-    cent = features["centroid"]
-    bw = features["bandwidth"]
-    dur = features["active_dur"]
+# More vocalizations with no documented meaning (acoustic match only).
+UNMAPPED_ANIMAL_REPERTOIRE += [
+    {
+        "species": "Sperm Whale", "scientific": "Physeter macrocephalus", "id": "sperm_whale_coda",
+        "name": "Coda (Click Pattern)", "category": "Cetacean — Unmapped / Acoustic Match Only",
+        "meaning": None, "pitch_hz": (2000, 9000), "duration_s": (0.50, 1.50), "bandwidth_hz": (3000, 8000),
+        "burst_hz": 0.0, "fm_hz": 0.0, "keywords": ["sperm whale", "coda", "click"],
+        "contour": "flat", "notes": 5, "note_on": 0.08, "harmonics": 0, "noise": 1.0,
+    },
+    {
+        "species": "Killer Whale", "scientific": "Orcinus orca", "id": "orca_pulsed_call",
+        "name": "Pulsed Call", "category": "Cetacean — Unmapped / Acoustic Match Only",
+        "meaning": None, "pitch_hz": (800, 3000), "duration_s": (0.50, 1.50), "bandwidth_hz": (1000, 4000),
+        "burst_hz": 0.0, "fm_hz": 8.0, "keywords": ["orca", "pulsed", "call"],
+        "contour": "up-down", "notes": 1, "harmonics": 6, "noise": 0.1,
+    },
+    {
+        "species": "Beluga Whale", "scientific": "Delphinapterus leucas", "id": "beluga_whistle",
+        "name": "Whistle", "category": "Cetacean — Unmapped / Acoustic Match Only",
+        "meaning": None, "pitch_hz": (2000, 6000), "duration_s": (0.30, 1.50), "bandwidth_hz": (1500, 4000),
+        "burst_hz": 0.0, "fm_hz": 0.0, "keywords": ["beluga", "whistle"],
+        "contour": "wobble", "notes": 1, "harmonics": 2, "noise": 0.0,
+    },
+    {
+        "species": "Bowhead Whale", "scientific": "Balaena mysticetus", "id": "bowhead_song",
+        "name": "Song Note", "category": "Cetacean — Unmapped / Acoustic Match Only",
+        "meaning": None, "pitch_hz": (100, 1000), "duration_s": (1.00, 3.00), "bandwidth_hz": (300, 1200),
+        "burst_hz": 0.0, "fm_hz": 3.0, "keywords": ["bowhead", "whale", "song"],
+        "contour": "up-down", "notes": 1, "harmonics": 6, "noise": 0.1,
+    },
+    {
+        "species": "Bottlenose Dolphin", "scientific": "Tursiops truncatus", "id": "dolphin_burst_pulse",
+        "name": "Burst-Pulse Sound", "category": "Marine Mammal — Unmapped / Acoustic Match Only",
+        "meaning": None, "pitch_hz": (2000, 10000), "duration_s": (0.30, 1.20), "bandwidth_hz": (4000, 8000),
+        "burst_hz": 60.0, "fm_hz": 0.0, "keywords": ["dolphin", "burst", "pulse"],
+        "contour": "flat", "notes": 1, "harmonics": 0, "noise": 0.8,
+    },
+    {
+        "species": "Leopard Seal", "scientific": "Hydrurga leptonyx", "id": "leopard_seal_trill",
+        "name": "Low Descending Trill", "category": "Pinniped — Unmapped / Acoustic Match Only",
+        "meaning": None, "pitch_hz": (150, 800), "duration_s": (1.50, 3.00), "bandwidth_hz": (200, 800),
+        "burst_hz": 30.0, "fm_hz": 0.0, "keywords": ["seal", "trill"],
+        "contour": "sweep_down", "notes": 1, "harmonics": 4, "noise": 0.05,
+    },
+    {
+        "species": "Common Nightingale", "scientific": "Luscinia megarhynchos", "id": "nightingale_phrase",
+        "name": "Song Phrase", "category": "Songbird — Unmapped / Acoustic Match Only",
+        "meaning": None, "pitch_hz": (1500, 8000), "duration_s": (1.00, 3.00), "bandwidth_hz": (2000, 6000),
+        "burst_hz": 0.0, "fm_hz": 15.0, "keywords": ["nightingale", "song"],
+        "contour": "sweep_up", "notes": 12, "harmonics": 1, "noise": 0.1,
+    },
+    {
+        "species": "Superb Lyrebird", "scientific": "Menura novaehollandiae", "id": "lyrebird_mimicry",
+        "name": "Mimicry Sequence", "category": "Songbird — Unmapped / Acoustic Match Only",
+        "meaning": None, "pitch_hz": (500, 6000), "duration_s": (1.00, 3.00), "bandwidth_hz": (1500, 5000),
+        "burst_hz": 0.0, "fm_hz": 12.0, "keywords": ["lyrebird", "mimic"],
+        "contour": "up-down", "notes": 8, "harmonics": 2, "noise": 0.2,
+    },
+    {
+        "species": "Northern Mockingbird", "scientific": "Mimus polyglottos", "id": "mockingbird_medley",
+        "name": "Mimicry Medley", "category": "Songbird — Unmapped / Acoustic Match Only",
+        "meaning": None, "pitch_hz": (1500, 6000), "duration_s": (0.80, 2.50), "bandwidth_hz": (1500, 4500),
+        "burst_hz": 0.0, "fm_hz": 18.0, "keywords": ["mockingbird", "mimic"],
+        "contour": "down-up", "notes": 6, "harmonics": 2, "noise": 0.1,
+    },
+    {
+        "species": "Song Thrush", "scientific": "Turdus philomelos", "id": "song_thrush_phrase",
+        "name": "Repeated Phrase", "category": "Songbird — Unmapped / Acoustic Match Only",
+        "meaning": None, "pitch_hz": (1500, 6000), "duration_s": (0.60, 2.00), "bandwidth_hz": (1200, 4000),
+        "burst_hz": 0.0, "fm_hz": 10.0, "keywords": ["thrush", "song"],
+        "contour": "fall", "notes": 6, "harmonics": 2, "noise": 0.05,
+    },
+    {
+        "species": "Rock Hyrax", "scientific": "Procavia capensis", "id": "hyrax_song",
+        "name": "Song (Wails, Chucks and Snorts)", "category": "Mammal — Unmapped / Acoustic Match Only",
+        "meaning": None, "pitch_hz": (500, 4000), "duration_s": (1.00, 3.00), "bandwidth_hz": (1000, 3500),
+        "burst_hz": 0.0, "fm_hz": 6.0, "keywords": ["hyrax", "song"],
+        "contour": "down-up", "notes": 5, "harmonics": 4, "noise": 0.4,
+    },
+]
 
-    best = None
-    best_score = -1.0
+
+# Values measured by reading spectrograms of real recordings on xeno-canto
+# (https://xeno-canto.org). They replace the published estimates above for these calls.
+# Where a recording's licence allows sharing, a short clip of it is bundled in
+# animal_sounds/ and used as the call itself instead of a built call.
+MEASURED_FROM_RECORDINGS = {
+    "chickadee_alarm": {"pitch_hz": (3500, 8000), "duration_s": (0.40, 0.90), "notes": 5, "contour": "flat",
+                        "harmonics": 3, "noise": 0.2, "measured_from": ["XC1095084", "XC1185403", "XC1087463"]},
+    "chickadee_fee_bee": {"pitch_hz": (3100, 3900), "duration_s": (0.90, 1.20), "contour": "steps_down",
+                          "notes": 2, "note_on": 0.9, "measured_from": ["XC1161644", "XC1047654"]},
+    "cardinal_chip": {"pitch_hz": (4500, 8000), "duration_s": (0.05, 0.12), "contour": "fall", "harmonics": 1,
+                      "noise": 0.05, "measured_from": ["XC1195960", "XC1149457"]},
+    "japanese_tit_jar": {"pitch_hz": (1500, 9000), "duration_s": (1.50, 2.20), "notes": 1, "burst_hz": 12.0,
+                         "noise": 0.85, "contour": "flat", "harmonics": 2, "measured_from": ["XC1090075"]},
+    "blue_jay_jeer": {"pitch_hz": (1500, 3000), "duration_s": (0.25, 0.45), "notes": 1, "contour": "fall",
+                      "harmonics": 6, "noise": 0.2, "measured_from": ["XC1020596"]},
+    "mourning_dove_coo": {"pitch_hz": (450, 700), "duration_s": (2.50, 3.00), "measured_from": ["XC940517", "XC995957"]},
+    "redwing_song": {"pitch_hz": (2000, 6000), "duration_s": (1.00, 1.60), "notes": 4, "burst_hz": 30.0,
+                     "noise": 0.3, "measured_from": ["XC1148215", "XC1136859"]},
+    "killdeer_alarm": {"pitch_hz": (3500, 4800), "duration_s": (0.50, 0.80), "notes": 2, "contour": "fall",
+                       "measured_from": ["XC1103909", "XC1021947"]},
+    "loon_tremolo": {"pitch_hz": (700, 1400), "duration_s": (0.40, 1.00), "notes": 8, "contour": "up-down",
+                     "measured_from": ["XC488028"]},
+    "loon_wail": {"pitch_hz": (900, 1900), "duration_s": (2.00, 3.00), "measured_from": ["XC1154922"]},
+    "kookaburra_laugh": {"pitch_hz": (600, 2400), "recording": "laughing_kookaburra_XC1200595.ogg",
+                         "measured_from": ["XC1200595"]},
+    "peeper_peep": {"pitch_hz": (2600, 3250), "duration_s": (0.10, 0.20), "harmonics": 2,
+                    "recording": "spring_peeper_XC935226.ogg", "measured_from": ["XC935226"]},
+    "cricket_song": {"pitch_hz": (4200, 4600), "duration_s": (0.80, 1.40), "notes": 3, "note_on": 0.4,
+                     "burst_hz": 30.0, "measured_from": ["XC909110", "XC907104"]},
+    "gibbon_great_call": {"pitch_hz": (700, 1500), "duration_s": (2.50, 3.00), "notes": 4, "harmonics": 4,
+                          "measured_from": ["XC1200267"]},
+    "howler_howl": {"pitch_hz": (400, 800), "duration_s": (2.00, 3.00), "notes": 6, "harmonics": 6, "noise": 0.5,
+                    "burst_hz": 0.0, "measured_from": ["XC1177102", "XC1106414"]},
+    "wolf_howl": {"pitch_hz": (420, 520), "duration_s": (2.50, 3.00), "contour": "fall", "harmonics": 5,
+                  "noise": 0.0, "measured_from": ["XC1091826"]},
+    "red_deer_roar": {"pitch_hz": (150, 400), "duration_s": (1.00, 1.60), "harmonics": 15, "noise": 0.3,
+                      "measured_from": ["XC1178233"]},
+    "koala_bellow": {"pitch_hz": (100, 350), "harmonics": 15, "noise": 0.4, "burst_hz": 4.0,
+                     "measured_from": ["XC1107493"]},
+    "hyrax_song": {"pitch_hz": (1200, 3000), "duration_s": (1.20, 1.80), "notes": 5, "contour": "fall",
+                   "harmonics": 4, "noise": 0.3, "measured_from": ["XC1098997"]},
+    "starling_mimic": {"pitch_hz": (2000, 8500), "notes": 4, "contour": "wobble",
+                       "measured_from": ["XC1101346", "XC1101010"]},
+    "frog_croak": {"pitch_hz": (400, 700), "duration_s": (1.00, 2.00), "burst_hz": 15.0, "harmonics": 4,
+                   "noise": 0.2, "measured_from": ["XC893469", "XC893471"]},
+    "owl_screech": {"pitch_hz": (1500, 7000), "duration_s": (1.50, 3.00), "contour": "flat", "harmonics": 3,
+                    "noise": 0.8, "measured_from": ["XC1201393", "XC1200813"]},
+    "nightingale_phrase": {"pitch_hz": (1800, 7500), "measured_from": ["XC1167044"]},
+    "lyrebird_mimicry": {"pitch_hz": (800, 6000), "measured_from": ["XC1163854"]},
+    "mockingbird_medley": {"pitch_hz": (1500, 6000), "notes": 9, "measured_from": ["XC1084110", "XC1184331"]},
+    "song_thrush_phrase": {"pitch_hz": (2000, 7000), "measured_from": ["XC1198493"]},
+}
+for _entry in ANIMAL_REPERTOIRE + UNMAPPED_ANIMAL_REPERTOIRE:
+    _entry.update(MEASURED_FROM_RECORDINGS.get(_entry["id"], {}))
+
+
+def _resource_dir():
+    """Folder that holds the bundled animal recordings (works from source and from Polk.exe)."""
+    base = getattr(sys, "_MEIPASS", None) or os.path.dirname(os.path.abspath(__file__))
+    return os.path.join(base, "animal_sounds")
+
+
+def synthesize_call(entry, sr=22050, duration=None):
+    """Build a call from its measured pitch range, length and shape."""
+    import numpy as np
+    from scipy.signal import butter, sosfiltfilt
+
+    nyq = sr * 0.5 - 200.0
+    p_lo, p_hi = (float(v) for v in entry["pitch_hz"])
+    p_lo, p_hi = min(p_lo, nyq * 0.95), min(p_hi, nyq)
+    d_lo, d_hi = entry["duration_s"]
+    dur = float(duration) if duration else 0.5 * (d_lo + d_hi)
+    dur = float(np.clip(dur, 0.05, 3.0))
+    n = max(16, int(sr * dur))
+    t = np.arange(n) / float(sr)
+    u_all = t / dur
+
+    notes = max(1, int(entry.get("notes", 1)))
+    note_on = float(entry.get("note_on", 0.75 if notes > 1 else 1.0))
+    idx = np.minimum((u_all * notes).astype(int), notes - 1)
+    u = u_all * notes - idx  # position inside the current syllable, 0..1
+    contour = entry.get("contour", "rise")
+    step = idx / float(max(1, notes - 1))
+    shapes = {
+        "rise": u, "fall": 1.0 - u, "flat": np.full_like(u, 0.5),
+        "up-down": np.sin(np.pi * np.clip(u / max(note_on, 1e-3), 0, 1)),
+        "down-up": 1.0 - np.sin(np.pi * np.clip(u / max(note_on, 1e-3), 0, 1)),
+        "wobble": 0.5 + 0.5 * np.sin(2.0 * np.pi * 1.5 * u_all),
+        "sweep_up": u_all, "sweep_down": 1.0 - u_all,
+        "steps_up": step, "steps_down": 1.0 - step,
+    }
+    shape = shapes.get(contour, u)
+    f0 = p_lo + (p_hi - p_lo) * shape
+    fm_hz = float(entry.get("fm_hz", 0.0))
+    if fm_hz > 0:
+        f0 = f0 * (1.0 + 0.03 * np.sin(2.0 * np.pi * fm_hz * t))
+    phase = 2.0 * np.pi * np.cumsum(f0) / sr
+
+    harmonics = int(entry.get("harmonics", 2))
+    noise_share = float(np.clip(entry.get("noise", 0.0), 0.0, 1.0))
+    tone = np.zeros(n)
+    for k in range(1, max(1, harmonics) + 1):
+        if harmonics == 0:
+            break
+        amp = 1.0 / k ** 1.2
+        tone += np.where(k * f0 < nyq, amp * np.sin(k * phase), 0.0)
+    if np.max(np.abs(tone)) > 0:
+        tone /= np.max(np.abs(tone))
+
+    rng = np.random.default_rng(zlib.crc32(entry["id"].encode("utf-8")))
+    noise = rng.standard_normal(n)
+    bw = float(np.mean(entry.get("bandwidth_hz", (p_hi - p_lo, p_hi - p_lo))))
+    lo = max(30.0, p_lo - 0.25 * bw)
+    hi = min(nyq, max(lo + 200.0, p_hi + 0.25 * bw))
+    noise = sosfiltfilt(butter(4, [lo, hi], btype="bandpass", fs=sr, output="sos"), noise)
+    if np.max(np.abs(noise)) > 0:
+        noise /= np.max(np.abs(noise))
+
+    y = (1.0 - noise_share) * tone + noise_share * noise
+    gate = np.clip(u / max(note_on, 1e-3), 0.0, 1.0)
+    env = np.where(u < note_on, np.sin(np.pi * gate) ** 0.6, 0.0)
+    burst_hz = float(entry.get("burst_hz", 0.0))
+    if burst_hz > 0:
+        env = env * (0.5 + 0.5 * np.sin(2.0 * np.pi * burst_hz * t)) ** 1.4
+    fade = max(1, int(0.008 * sr))
+    env[:fade] *= np.linspace(0, 1, fade)
+    env[-fade:] *= np.linspace(1, 0, fade)
+    y = y * env
+    peak = np.max(np.abs(y))
+    return (0.85 * y / peak).astype(np.float32) if peak > 0 else y.astype(np.float32)
+
+
+_REFERENCE_CACHE = {}
+
+
+def reference_audio(entry, sr=22050):
+    """The animal audio for a library entry: its bundled recording, or its built call."""
+    key = (entry["id"], sr)
+    if key in _REFERENCE_CACHE:
+        return _REFERENCE_CACHE[key]["audio"]
+    y = None
+    rec = entry.get("recording")
+    if rec:
+        try:
+            import librosa
+            y, _ = librosa.load(os.path.join(_resource_dir(), rec), sr=sr, mono=True)
+        except Exception:
+            y = None
+    if y is None or len(y) == 0:
+        y = synthesize_call(entry, sr)
+    _REFERENCE_CACHE[key] = {"audio": y}
+    return y
+
+
+def _spectrogram_frames(y, sr, max_frames=240):
+    """Log-mel spectrogram of the sounding part, one unit-length column per frame."""
+    import numpy as np
+    import librosa
+
+    hop = 256
+    S = librosa.feature.melspectrogram(
+        y=y, sr=sr, n_fft=1024, hop_length=hop, n_mels=64, fmin=50.0, fmax=sr / 2.0
+    )
+    S_db = librosa.power_to_db(S + 1e-12, ref=np.max)
+    times = librosa.frames_to_time(np.arange(S_db.shape[1]), sr=sr, hop_length=hop)
+    # Remove steady background (wind, hum, distant noise): subtract each band's quiet level
+    S_db = S_db - np.percentile(S_db, 20, axis=1, keepdims=True)
+    S_db = np.maximum(S_db - (S_db.max() - 35.0), 0.0)  # keep the top 35 dB above background
+    energy = S_db.sum(axis=0)
+    active = energy > 0.15 * energy.max() if energy.max() > 0 else np.ones(S_db.shape[1], dtype=bool)
+    if np.count_nonzero(active) < 2:
+        active = np.ones(S_db.shape[1], dtype=bool)
+    F = S_db[:, active]
+    times = times[active]
+    if F.shape[1] > max_frames:
+        keep = np.linspace(0, F.shape[1] - 1, max_frames).astype(int)
+        F, times = F[:, keep], times[keep]
+    # Centre each frame and the overall spectrum so the comparison follows where the energy
+    # peaks are (the shape of the spectrum), not how much broadband sound there is.
+    mean = F.mean(axis=1)
+    mean = mean - mean.mean()
+    mean = mean / (np.linalg.norm(mean) + 1e-9)
+    F = F - F.mean(axis=0, keepdims=True)
+    F = F / (np.linalg.norm(F, axis=0, keepdims=True) + 1e-9)
+    return F, times, mean
+
+
+def _reference_frames(entry, sr):
+    key = (entry["id"], sr)
+    reference_audio(entry, sr)
+    cached = _REFERENCE_CACHE[key]
+    if "frames" not in cached:
+        cached["frames"] = _spectrogram_frames(cached["audio"], sr)
+    return cached["frames"]
+
+
+def spectrogram_similarity(query_frames, ref_frames):
+    """Compare two spectrograms.
+
+    Dynamic time warping lines up the frames of the shorter sound with the best-fitting
+    stretch of the longer one, so the same shape matches even when one is faster or longer.
+    The score mixes how well the aligned frames agree (shape over time) with how alike the
+    two overall spectra are (which frequencies carry the energy). Returns the score (0-1)
+    and the matched stretch of the reference in seconds.
+    """
+    import numpy as np
+    import librosa
+
+    Q, q_times, q_mean = query_frames
+    R, r_times, r_mean = ref_frames
+    query_is_short = Q.shape[1] <= R.shape[1]
+    A, B = (Q, R) if query_is_short else (R, Q)
+    C = (1.0 - A.T @ B) / 2.0  # 0 = same spectrum shape, 1 = opposite
+    D, wp = librosa.sequence.dtw(C=C, subseq=True)
+    path_cost = float(D[wp[0, 0], wp[0, 1]]) / max(1, len(wp))
+    shape_score = max(0.0, 1.0 - path_cost)
+    spectrum_score = float(np.clip((1.0 + q_mean @ r_mean) / 2.0, 0.0, 1.0))
+    q_len = max(1e-3, q_times[-1] - q_times[0])
+    r_len = max(1e-3, r_times[-1] - r_times[0])
+    length_ratio = min(q_len, r_len) / max(q_len, r_len)
+    score = (0.5 * shape_score + 0.5 * spectrum_score) * (0.85 + 0.15 * length_ratio)
+    if query_is_short:
+        cols = wp[:, 1]
+        a, b = float(r_times[cols.min()]), float(r_times[cols.max()])
+        segment = (a, max(b, a + 0.05))
+    else:
+        segment = (float(r_times[0]), float(r_times[-1]))
+    return score, segment
+
+
+def rank_by_spectrogram(y, sr, repertoire, top=5):
+    """Rank a library of animal calls by how closely each one's spectrogram matches y."""
+    query = _spectrogram_frames(y, sr)
+    ranked = []
     for entry in repertoire:
-        p_lo, p_hi = entry["pitch_hz"]
-        p_mid = 0.5 * (p_lo + p_hi)
-        p_span = max(400.0, p_hi - p_lo)
-        pitch_score = max(0.0, 1.0 - abs(cent - p_mid) / (p_span * 1.6))
-
-        b_lo, b_hi = entry["bandwidth_hz"]
-        b_mid = 0.5 * (b_lo + b_hi)
-        b_span = max(400.0, b_hi - b_lo)
-        bw_score = max(0.0, 1.0 - abs(bw - b_mid) / (b_span * 1.8))
-
-        d_lo, d_hi = entry["duration_s"]
-        d_mid = 0.5 * (d_lo + d_hi)
-        d_span = max(0.15, d_hi - d_lo)
-        dur_score = max(0.0, 1.0 - abs(dur - d_mid) / (d_span * 3.0))
-
-        score = 0.50 * pitch_score + 0.30 * bw_score + 0.20 * dur_score
-        if score > best_score:
-            best_score = score
-            best = entry
-
-    confidence = int(round(max(15, min(98, best_score * 100))))
-    return best, confidence
+        try:
+            score, segment = spectrogram_similarity(query, _reference_frames(entry, sr))
+        except Exception:
+            continue
+        pct = int(round(max(1, min(99, score * 100))))
+        ranked.append((entry, pct, segment, score))
+    ranked.sort(key=lambda r: r[3], reverse=True)
+    return [(e, pct, seg) for e, pct, seg, _ in ranked[:top]]
 
 
-def match_unmapped_animal_call_type(features):
-    """Score the altered audio against unmapped / non-translated animal vocalizations."""
-    return _score_repertoire(features, UNMAPPED_ANIMAL_REPERTOIRE)
 
-
-def match_animal_call_type(features):
-    """Score the altered audio against the multi-species bioacoustic repertoire."""
-    cent = features["centroid"]
-    bw = features["bandwidth"]
-    dur = features["active_dur"]
-
-    best = None
-    best_score = -1.0
-    for entry in ANIMAL_REPERTOIRE:
-        p_lo, p_hi = entry["pitch_hz"]
-        p_mid = 0.5 * (p_lo + p_hi)
-        p_span = max(400.0, p_hi - p_lo)
-        pitch_score = max(0.0, 1.0 - abs(cent - p_mid) / (p_span * 1.6))
-
-        b_lo, b_hi = entry["bandwidth_hz"]
-        b_mid = 0.5 * (b_lo + b_hi)
-        b_span = max(400.0, b_hi - b_lo)
-        bw_score = max(0.0, 1.0 - abs(bw - b_mid) / (b_span * 1.8))
-
-        d_lo, d_hi = entry["duration_s"]
-        d_mid = 0.5 * (d_lo + d_hi)
-        d_span = max(0.15, d_hi - d_lo)
-        dur_score = max(0.0, 1.0 - abs(dur - d_mid) / (d_span * 3.0))
-
-        score = 0.50 * pitch_score + 0.30 * bw_score + 0.20 * dur_score
-        if score > best_score:
-            best_score = score
-            best = entry
-
-    confidence = int(round(max(15, min(98, best_score * 100))))
-    return best, confidence
-
-
-def fetch_xeno_canto_zebra_finch(call_entry, max_results=6):
-    """
-    Query the public xeno-canto API for Taeniopygia guttata (Zebra Finch) recordings.
-    Falls back gracefully if offline or if an API key is required by the endpoint.
-    """
-    query = urllib.parse.quote('sp:"Taeniopygia guttata"')
-    url = f"https://xeno-canto.org/api/2/recordings?query={query}"
-    req = urllib.request.Request(url, headers={"User-Agent": "SpeechToBirdsong/3.0"})
-    try:
-        with urllib.request.urlopen(req, timeout=8) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-        recordings = data.get("recordings", [])
-        if not recordings:
-            return None, "No recordings returned from xeno-canto."
-
-        # Score metadata for call type match & quality (A > B > C)
-        quality_rank = {"A": 5, "B": 4, "C": 3, "D": 2, "E": 1}
-        kws = call_entry.get("keywords", [])
-
-        scored = []
-        for rec in recordings:
-            text = f"{rec.get('type', '')} {rec.get('rmk', '')}".lower()
-            kw_hits = sum(1 for k in kws if k in text)
-            q_score = quality_rank.get(rec.get("q", ""), 0)
-            scored.append((kw_hits * 10 + q_score, rec))
-
-        scored.sort(key=lambda x: x[0], reverse=True)
-        top = scored[0][1]
-
-        file_url = top.get("file", "")
-        if file_url.startswith("//"):
-            file_url = "https:" + file_url
-
-        info = {
-            "id": f"XC{top.get('id', '')}",
-            "species": f"{top.get('en', 'Zebra Finch')} ({top.get('gen', 'Taeniopygia')} {top.get('sp', 'guttata')})",
-            "type": top.get("type", "call"),
-            "quality": top.get("q", "?"),
-            "country": top.get("cnt", "Unknown"),
-            "recordist": top.get("rec", "Unknown"),
-            "length": top.get("length", ""),
-            "url": f"https://xeno-canto.org/{top.get('id', '')}",
-            "file_url": file_url,
-        }
-        return info, None
-    except Exception as exc:
-        return None, str(exc)
+def call_source_note(entry):
+    """Where an animal call's pitch, length and shape come from."""
+    measured = entry.get("measured_from")
+    if entry.get("recording"):
+        return (
+            "This is a real recording: xeno-canto " + ", ".join(measured or [])
+            + " (see README for credits)."
+        )
+    if measured:
+        return (
+            "Built call shaped from measurements of xeno-canto recordings "
+            + ", ".join(measured) + " (see README for credits)."
+        )
+    return "Built call shaped from published descriptions of this call."
 
 
 class BirdsongGUI(tk.Tk):
     def __init__(self):
         super().__init__()
-        self.title("Speech to Birdsong — Mapped + Unmapped Animal Matcher (v11)")
+        self.title("Speech to Birdsong — Spectrogram Animal Call Matcher (v12)")
         self.geometry("1120x780")
         self.minsize(980, 680)
 
@@ -554,7 +1033,7 @@ class BirdsongGUI(tk.Tk):
         self.matched_audio = None
         self.matched_sr = self.sr
         self.matched_info = None
-        self.matched_temp_file = os.path.join(tempfile.gettempdir(), "matched_zebra_finch.mp3")
+        self.matched_segment = None
         self.unmapped_audio = None
         self.unmapped_sr = self.sr
         self.unmapped_volume = tk.DoubleVar(value=1.0)
@@ -585,7 +1064,7 @@ class BirdsongGUI(tk.Tk):
         ).pack(side="left")
         ttk.Label(
             header,
-            text="  |  Side-by-Side Original vs. Altered Audio & Zebra Finch Call Matcher",
+            text="  |  Side-by-Side Original vs. Altered Audio & Animal Call Spectrogram Matcher",
             font=("Segoe UI", 10),
         ).pack(side="left", pady=(4, 0))
 
@@ -645,7 +1124,7 @@ class BirdsongGUI(tk.Tk):
 
         self.convert_btn = ttk.Button(
             actions,
-            text="Convert & Match Zebra Finch",
+            text="Convert & Match Animal Calls",
             command=self._start_conversion,
         )
         self.convert_btn.pack(side="left", padx=(0, 8))
@@ -728,7 +1207,7 @@ class BirdsongGUI(tk.Tk):
 
         self.match_title = ttk.Label(
             match_frame,
-            text="No match yet — record or load speech, then click 'Convert & Match Zebra Finch'.",
+            text="No match yet — record or load speech, then click 'Convert & Match Animal Calls'.",
             font=("Segoe UI", 10, "bold"),
         )
         self.match_title.pack(anchor="w")
@@ -876,6 +1355,7 @@ class BirdsongGUI(tk.Tk):
         bird_sr=22050,
         matched_y=None,
         matched_sr=22050,
+        match_segment=None,
     ):
         for ax in (
             self.ax_orig_wave, self.ax_bird_wave, self.ax_match_wave,
@@ -887,6 +1367,9 @@ class BirdsongGUI(tk.Tk):
         self._draw_track(self.ax_orig_wave, self.ax_orig_spec, orig_y, orig_sr, "#2563eb", "magma")
         self._draw_track(self.ax_bird_wave, self.ax_bird_spec, bird_y, bird_sr, "#059669", "viridis")
         self._draw_track(self.ax_match_wave, self.ax_match_spec, matched_y, matched_sr, "#d97706", "cividis")
+        if matched_y is not None and match_segment is not None:
+            for ax in (self.ax_match_wave, self.ax_match_spec):
+                ax.axvspan(match_segment[0], match_segment[1], color="#f59e0b", alpha=0.18, lw=0)
 
         self.fig.tight_layout(pad=1.4)
         self.canvas.draw()
@@ -1039,7 +1522,7 @@ class BirdsongGUI(tk.Tk):
 
         self.play_orig_btn.config(state="normal")
         self.rec_status.config(text=f"Recorded {duration:.1f}s")
-        self.status_text.set(f"Recorded {duration:.1f}s. Click 'Convert & Match Zebra Finch' to analyze.")
+        self.status_text.set(f"Recorded {duration:.1f}s. Click 'Convert & Match Animal Calls' to analyze.")
         self._update_plots(
             orig_y=audio, orig_sr=self.sr,
             bird_y=self.bird_audio, bird_sr=self.bird_sr,
@@ -1059,7 +1542,7 @@ class BirdsongGUI(tk.Tk):
             base, _ = os.path.splitext(path)
             self.output_path.set(f"{base}_birdsong.wav")
             self.play_orig_btn.config(state="normal")
-            self.status_text.set("Loaded input file. Click 'Convert & Match Zebra Finch'.")
+            self.status_text.set("Loaded input file. Click 'Convert & Match Animal Calls'.")
             try:
                 import librosa
                 y, sr = librosa.load(path, sr=self.sr, mono=True)
@@ -1124,106 +1607,33 @@ class BirdsongGUI(tk.Tk):
             sf.write(out_path, bird, sr)
             duration = len(bird) / float(sr)
 
-            # Analyze altered birdsong & match to zebra finch call-type repertoire
+            # Compare the birdsong's spectrogram with every animal call in both libraries
             features = analyze_audio_features(bird, sr)
-            call_entry, confidence = match_animal_call_type(features)
+            self.after(0, self.status_text.set, "Comparing spectrograms with every animal call...")
+            ranked = rank_by_spectrogram(bird, sr, ANIMAL_REPERTOIRE)
+            unmapped_ranked = rank_by_spectrogram(bird, sr, UNMAPPED_ANIMAL_REPERTOIRE)
+            if not ranked or not unmapped_ranked:
+                raise RuntimeError("No animal call could be compared with this audio.")
 
-            # Attempt to fetch matching zebra finch recording from public xeno-canto API
-            xc_info, xc_err = fetch_xeno_canto_zebra_finch(call_entry)
-            matched_ready = False
-            if xc_info and xc_info.get("file_url"):
-                try:
-                    urllib.request.urlretrieve(xc_info["file_url"], self.matched_temp_file)
-                    m_y, m_sr = librosa.load(self.matched_temp_file, sr=self.sr, mono=True)
-                    self.matched_audio = m_y
-                    self.matched_sr = m_sr
-                    matched_ready = True
-                except Exception as dl_exc:
-                    xc_err = f"Found recording {xc_info['id']} but could not download audio: {dl_exc}"
+            call_entry = ranked[0][0]
+            self.matched_audio = reference_audio(call_entry, self.sr)
+            self.matched_sr = self.sr
+            self.matched_segment = ranked[0][2]
 
-            if not matched_ready:
-                # Synthesize a reference Zebra Finch call matching the matched call-type profile
-                # so the 3rd comparison panel and Play Matched button remain playable offline.
-                import numpy as np
-                nyq_cap = max(2000.0, (self.sr * 0.5) - 500.0)
-                p_lo, p_hi = call_entry["pitch_hz"]
-                p_lo = min(float(p_lo), nyq_cap * 0.7)
-                p_hi = min(float(p_hi), nyq_cap)
-                d_lo, d_hi = call_entry["duration_s"]
-                ref_dur = float(np.clip(features["active_dur"], max(0.25, d_lo), min(2.2, max(d_hi, 0.8))))
-                t_ref = np.linspace(0, ref_dur, int(self.sr * ref_dur), endpoint=False)
-                f_sweep = np.linspace(p_lo, p_hi, len(t_ref))
-                fm_hz = float(call_entry.get("fm_hz", 24.0))
-                burst_hz = float(call_entry.get("burst_hz", 5.5))
-                fm_ref = 1.0 + 0.04 * np.sin(2.0 * np.pi * fm_hz * t_ref)
-                phase_ref = 2.0 * np.pi * np.cumsum(f_sweep * fm_ref) / self.sr
-                bursts = 0.5 + 0.5 * np.sin(2.0 * np.pi * burst_hz * t_ref)
-                env_ref = np.hanning(len(t_ref)) * (bursts ** 1.4)
-                ref_y = (np.sin(phase_ref) + 0.2 * np.sin(2.0 * phase_ref)) * env_ref
-                if np.max(np.abs(ref_y)) > 0:
-                    ref_y = (0.85 * ref_y / np.max(np.abs(ref_y))).astype(np.float32)
-                self.matched_audio = ref_y
-                self.matched_sr = self.sr
-                matched_ready = True
-                if not xc_err:
-                    xc_err = "Using synthesized reference Zebra Finch call (offline/API fallback)."
-
-            unmapped_entry, unmapped_conf = match_unmapped_animal_call_type(features)
-            import numpy as np
-            nyq_cap = max(2000.0, (self.sr * 0.5) - 500.0)
-            u_lo, u_hi = unmapped_entry["pitch_hz"]
-            u_lo = min(float(u_lo), nyq_cap * 0.7)
-            u_hi = min(float(u_hi), nyq_cap)
-            ud_lo, ud_hi = unmapped_entry["duration_s"]
-            u_dur = float(np.clip(features["active_dur"], max(0.25, ud_lo), min(2.2, max(ud_hi, 0.8))))
-            t_u = np.linspace(0, u_dur, int(self.sr * u_dur), endpoint=False)
-            f_u = np.linspace(u_lo, u_hi, len(t_u))
-            fm_u = 1.0 + 0.05 * np.sin(2.0 * np.pi * float(unmapped_entry.get("fm_hz", 12.0)) * t_u)
-            phase_u = 2.0 * np.pi * np.cumsum(f_u * fm_u) / self.sr
-            burst_u = 0.5 + 0.5 * np.sin(2.0 * np.pi * float(unmapped_entry.get("burst_hz", 6.0)) * t_u)
-            env_u = np.hanning(len(t_u)) * (burst_u ** 1.3)
-            u_y = (np.sin(phase_u) + 0.25 * np.sin(2.0 * phase_u)) * env_u
-            if np.max(np.abs(u_y)) > 0:
-                u_y = (0.85 * u_y / np.max(np.abs(u_y))).astype(np.float32)
-            self.unmapped_audio = u_y
+            unmapped_entry = unmapped_ranked[0][0]
+            self.unmapped_audio = reference_audio(unmapped_entry, self.sr)
             self.unmapped_sr = self.sr
 
-            self.after(
-                0,
-                self._on_success,
-                out_path,
-                duration,
-                features,
-                call_entry,
-                confidence,
-                xc_info,
-                xc_err,
-                matched_ready,
-                unmapped_entry,
-                unmapped_conf,
-            )
+            self.after(0, self._on_success, out_path, duration, features, ranked, unmapped_ranked)
         except Exception as exc:
             self.after(0, self._on_error, str(exc))
 
-    def _on_success(
-        self,
-        out_path,
-        duration,
-        features,
-        call_entry,
-        confidence,
-        xc_info,
-        xc_err,
-        matched_ready,
-        unmapped_entry=None,
-        unmapped_conf=0,
-    ):
+    def _on_success(self, out_path, duration, features, ranked, unmapped_ranked):
         self.progress.stop()
         self.convert_btn.config(state="normal")
         self.play_btn.config(state="normal")
         self.open_btn.config(state="normal")
-        if matched_ready:
-            self.play_match_btn.config(state="normal")
+        self.play_match_btn.config(state="normal")
         if self.unmapped_audio is not None and len(self.unmapped_audio) > 0:
             self.play_unmapped_btn.config(state="normal")
 
@@ -1233,54 +1643,54 @@ class BirdsongGUI(tk.Tk):
             orig_sr=self.orig_sr,
             bird_y=self.bird_audio,
             bird_sr=self.bird_sr,
-            matched_y=self.matched_audio if matched_ready else None,
+            matched_y=self.matched_audio,
             matched_sr=self.matched_sr,
+            match_segment=self.matched_segment,
         )
 
-        # Update Zebra Finch Match & Translation Panel
+        def describe(entry):
+            return f"{entry['species']} — {entry['name']}"
+
+        call_entry, confidence, segment = ranked[0]
         self.match_title.config(
-            text=f"Closest Match: {call_entry['species']} ({call_entry['scientific']}) — {call_entry['name']}  [{call_entry['category']}]  ({confidence}% acoustic fit)"
+            text=(
+                f"Closest Match: {call_entry['species']} ({call_entry['scientific']}) — {call_entry['name']}  "
+                f"[{call_entry['category']}]  ({confidence}% spectrogram match)"
+            )
         )
         self.match_translation.config(
             text=(
                 f"Known Translation / Meaning: {call_entry['meaning']}\n"
                 f"Your altered audio profile: median freq ~{int(features['centroid'])} Hz, "
-                f"bandwidth ~{int(features['bandwidth'])} Hz, active duration ~{features['active_dur']:.2f}s."
+                f"bandwidth ~{int(features['bandwidth'])} Hz, active duration ~{features['active_dur']:.2f}s. "
+                f"Best-matching stretch of the animal call: {segment[0]:.2f}–{segment[1]:.2f}s (shaded in column 3)."
             )
         )
-        if xc_info:
-            self.match_source.config(
-                text=(
-                    f"Public recording pulled from xeno-canto: {xc_info['id']} ({xc_info['species']}, "
-                    f"type: '{xc_info['type']}', quality: {xc_info['quality']}, recordist: {xc_info['recordist']}, "
-                    f"country: {xc_info['country']})  —  {xc_info['url']}"
-                    + (f"\nNote: {xc_err}" if xc_err else "")
-                )
+        others = ", ".join(f"{describe(e)} ({pct}%)" for e, pct, _ in ranked[1:4])
+        self.match_source.config(
+            text=(
+                f"Next closest: {others}.\n"
+                f"{call_source_note(call_entry)}"
             )
-        else:
-            self.match_source.config(
-                text=(
-                    f"Online lookup note: Could not pull live xeno-canto audio ({xc_err or 'offline'}). "
-                    f"Shown translation uses the local mapped zebra finch repertoire (Elie & Theunissen / Zann)."
-                )
-            )
+        )
 
-        if unmapped_entry is not None:
-            self.unmapped_title.config(
-                text=(
-                    f"Closest Unmapped Match: {unmapped_entry['species']} ({unmapped_entry['scientific']}) "
-                    f"— {unmapped_entry['name']}  [{unmapped_entry['category']}]  ({unmapped_conf}% acoustic fit)"
-                )
+        unmapped_entry, unmapped_conf, _ = unmapped_ranked[0]
+        self.unmapped_title.config(
+            text=(
+                f"Closest Unmapped Match: {unmapped_entry['species']} ({unmapped_entry['scientific']}) "
+                f"— {unmapped_entry['name']}  [{unmapped_entry['category']}]  ({unmapped_conf}% spectrogram match)"
             )
-            self.unmapped_detail.config(
-                text=(
-                    "Translation / Meaning: None documented / unmapped (acoustic similarity only). "
-                    f"Target band ~{unmapped_entry['pitch_hz'][0]}–{unmapped_entry['pitch_hz'][1]} Hz."
-                )
+        )
+        u_others = ", ".join(f"{describe(e)} ({pct}%)" for e, pct, _ in unmapped_ranked[1:3])
+        self.unmapped_detail.config(
+            text=(
+                "Translation / Meaning: None documented / unmapped (acoustic similarity only). "
+                f"Next closest: {u_others}. {call_source_note(unmapped_entry)}"
             )
+        )
 
         self.status_text.set(
-            f"Done! Saved {os.path.basename(out_path)} ({duration:.2f}s). Matched to {call_entry['name']}."
+            f"Done! Saved {os.path.basename(out_path)} ({duration:.2f}s). Matched to {describe(call_entry)}."
         )
 
     def _on_error(self, err):

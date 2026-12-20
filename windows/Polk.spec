@@ -4,7 +4,7 @@ import os
 from PyInstaller.utils.hooks import collect_all
 
 root = os.path.abspath(os.path.join(SPECPATH, ".."))
-datas, binaries, hiddenimports = [], [], ["speech_to_birdsong_gui"]
+datas, binaries, hiddenimports = [(os.path.join(root, "animal_sounds"), "animal_sounds")], [], ["speech_to_birdsong_gui"]
 for pkg in ("librosa", "soundfile", "_soundfile_data", "sounddevice", "_sounddevice_data"):
     try:
         d, b, h = collect_all(pkg)

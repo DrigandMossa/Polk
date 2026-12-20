@@ -1,15 +1,78 @@
 # Polk: Speech to Birdsong
 
-Polk turns speech into birdsong. You record your voice or pick an audio file, and the program follows the pitch and rhythm of your speech, moves it up into a bird's range and sings it back as a synthesized birdsong. It then compares the birdsong with a set of known animal calls and tells you which call it sounds most like and what that call means to the animal.
+Polk turns speech into birdsong. You record your voice or pick an audio file, and the program follows the pitch and rhythm of your speech, moves it up into a bird's range and sings it back as a synthesized birdsong. It then compares the birdsong's spectrogram with 54 animal calls from 44 species and shows the call that looks and sounds most like it, and what that call means to the animal when its meaning is known.
 
 ## What it does
 
 - **Record or load speech:** record from your microphone, or open a WAV, MP3, FLAC, OGG or M4A file.
 - **Make birdsong:** sliders set the octave shift, how smoothly notes glide and how much chirp vibrato there is. Notes can snap to a pentatonic scale. The result is saved as a WAV file.
-- **Compare side by side:** three columns show the waveform and spectrogram of the original speech, the birdsong, and the closest animal call. Each column has its own Play button and a volume slider you can move while it plays.
-- **Find the closest animal call:** the birdsong is scored on pitch, bandwidth and length against nine calls from six animals: Zebra Finch, Black-capped Chickadee, Northern Cardinal, Bottlenose Dolphin, Gunnison's Prairie Dog and Domestic Cat. The program shows the best match, how well it fits and what the call means.
-- **Find the closest call with no known meaning:** the birdsong is also scored against five calls whose meaning is not documented: a European Starling's mimicry, a Humpback Whale's song unit, a Common Frog's croak, a Cicada's buzz and a Barn Owl's screech. The program shows the closest one and how well it fits, and its own Play button and volume slider play a synthesized call shaped to that call's pitch and timing.
-- **Hear a real recording:** when you are online, the program pulls a public Zebra Finch recording from [xeno-canto](https://xeno-canto.org) to play in the third column. Offline, it plays a synthesized reference call instead.
+- **Compare side by side:** three columns show the waveform and spectrogram of the original speech, the birdsong, and the closest animal call. The stretch of the animal call that best matches the birdsong is shaded. Each column has its own Play button and a volume slider you can move while it plays.
+- **Match spectrograms:** the program compares the birdsong's spectrogram with every animal call's spectrogram. It removes steady background sound, lines the two up in time with dynamic time warping so a faster or slower call can still match, and scores how closely the shape of the sound agrees frame by frame and how alike the two overall spectra are. The closest call is shown with its percentage match, followed by the next three closest.
+- **Calls with known meanings:** 38 calls whose meaning is documented, from alarm calls that name a predator to courtship songs and contact calls. The closest one is shown with its meaning.
+- **Calls with no known meaning:** 16 calls whose meaning has not been worked out, such as whale songs, mimicry and click patterns. The closest one has its own Play button and volume slider.
+- **Where the animal audio comes from:** two calls are real recordings, bundled as short clips in `animal_sounds/`. The rest are built by the program from each call's pitch range, length, rhythm, shape and noisiness. For 24 of those, the values were measured from spectrograms of real xeno-canto recordings; the others use published descriptions. The program says which kind each match is.
+
+## Animal calls
+
+Calls with known meanings:
+
+- Zebra Finch: Distance Call (DC)
+- Zebra Finch: Tet Call (Te)
+- Zebra Finch: Directed / Undirected Song (Sg)
+- Black-capped Chickadee: Chick-a-dee Mobbing Call (measured)
+- Black-capped Chickadee: Fee-Bee Territory Song (measured)
+- Northern Cardinal: Metallic Chip Call (measured)
+- Bottlenose Dolphin: Signature Whistle
+- Gunnison's Prairie Dog: Descriptor Alarm Bark
+- Domestic Cat: Soliciting Meow
+- Vervet Monkey: Leopard Alarm Bark
+- Vervet Monkey: Eagle Alarm Chutter
+- Vervet Monkey: Snake Alarm Chutter
+- Meerkat: Aerial Predator Alarm
+- Japanese Tit: Jar-Jar Snake Alarm (measured)
+- Domestic Chicken: Aerial Alarm Scream
+- Domestic Chicken: Food Call (Tidbitting)
+- Domestic Dog: Alert Bark
+- Domestic Dog: Warning Growl
+- Domestic Cat: Defensive Hiss
+- Gray Wolf: Howl (measured)
+- Common Loon: Wail (measured)
+- Common Loon: Tremolo (measured)
+- Blue Jay: Jeer Call (measured)
+- Mourning Dove: Perch Coo (measured)
+- Red-winged Blackbird: Conk-la-ree Song (measured)
+- Killdeer: Kill-deer Alarm Call (measured)
+- American Bullfrog: Advertisement Call
+- Spring Peeper: Peep Advertisement Call (real recording)
+- Fall Field Cricket: Calling Song (measured)
+- Western Diamondback Rattlesnake: Rattle
+- Laughing Kookaburra: Laugh Chorus (real recording)
+- Koala: Male Bellow (measured)
+- Red Deer: Rutting Roar (measured)
+- Mantled Howler Monkey: Howl (measured)
+- Lar Gibbon: Great Call (measured)
+- Horse: Whinny (Neigh)
+- Domestic Cow: Mother–Calf Contact Moo
+- Rhesus Macaque: Coo Call
+
+Calls with no known meaning:
+
+- European Starling: Complex Mimicry / Whistle Cluster (measured)
+- Humpback Whale: Song Unit / Moan
+- Common Frog: Low Pulsed Croak (measured)
+- Cicada: High-Frequency Harmonic Buzz
+- Barn Owl: Spectral Screech (measured)
+- Sperm Whale: Coda (Click Pattern)
+- Killer Whale: Pulsed Call
+- Beluga Whale: Whistle
+- Bowhead Whale: Song Note
+- Bottlenose Dolphin: Burst-Pulse Sound
+- Leopard Seal: Low Descending Trill
+- Common Nightingale: Song Phrase (measured)
+- Superb Lyrebird: Mimicry Sequence (measured)
+- Northern Mockingbird: Mimicry Medley (measured)
+- Song Thrush: Repeated Phrase (measured)
+- Rock Hyrax: Song (Wails, Chucks and Snorts) (measured)
 
 ## Windows: run Polk.exe
 
@@ -30,8 +93,60 @@ python speech_to_birdsong_gui.py
 
 If any of the packages are missing when you start it, the program offers to install them for you.
 
+## Recording credits
+
+Recordings from [xeno-canto](https://xeno-canto.org). The two bundled clips are 3-second excerpts, converted to mono 22,050 Hz OGG:
+
+- `animal_sounds/laughing_kookaburra_XC1200595.ogg`: Richard Fuller, XC1200595, [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+- `animal_sounds/spring_peeper_XC935226.ogg`: Doug Hynes, XC935226, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). This clip is shared under the same licence.
+
+The other recordings below are not included in this repository. Their spectrograms were measured to set the pitch, length and rhythm of the built calls.
+
+| Recording | Species | Recordist | Licence |
+|---|---|---|---|
+| [XC1095084](https://xeno-canto.org/1095084) | Black-capped Chickadee (Poecile atricapillus) | Bill Pyle | CC BY-NC-SA 4.0 |
+| [XC1185403](https://xeno-canto.org/1185403) | Black-capped Chickadee (Poecile atricapillus) | Ray Cooke | CC BY-NC-SA 4.0 |
+| [XC1087463](https://xeno-canto.org/1087463) | Black-capped Chickadee (Poecile atricapillus) | Valerie Heemstra | CC BY-NC-SA 4.0 |
+| [XC1161644](https://xeno-canto.org/1161644) | Black-capped Chickadee (Poecile atricapillus) | rostratu | CC BY-NC-ND 4.0 |
+| [XC1047654](https://xeno-canto.org/1047654) | Black-capped Chickadee (Poecile atricapillus occidentalis) | Greg Irving | CC BY-NC-SA 4.0 |
+| [XC1195960](https://xeno-canto.org/1195960) | Northern Cardinal (Cardinalis cardinalis) | Scott Crabtree | CC BY-NC-SA 4.0 |
+| [XC1149457](https://xeno-canto.org/1149457) | Northern Cardinal (Cardinalis cardinalis) | Pat Goltz | CC BY-NC-SA 4.0 |
+| [XC1090075](https://xeno-canto.org/1090075) | Japanese Tit (Parus minor minor) | Ray Tsu 诸仁 | CC BY-NC-SA 4.0 |
+| [XC1020596](https://xeno-canto.org/1020596) | Blue Jay (Cyanocitta cristata) | Stanislas Wroza | CC BY-NC-SA 4.0 |
+| [XC940517](https://xeno-canto.org/940517) | Mourning Dove (Zenaida macroura marginella) | Richard E. Webster | CC BY-NC-SA 4.0 |
+| [XC995957](https://xeno-canto.org/995957) | Mourning Dove (Zenaida macroura) | FREDERIC Lionel | CC BY-NC-SA 4.0 |
+| [XC1148215](https://xeno-canto.org/1148215) | Red-winged Blackbird (Agelaius phoeniceus) | Pat Goltz | CC BY-NC-SA 4.0 |
+| [XC1136859](https://xeno-canto.org/1136859) | Red-winged Blackbird (Agelaius phoeniceus) | Ed Pandolfino | CC BY-NC-SA 4.0 |
+| [XC1103909](https://xeno-canto.org/1103909) | Killdeer (Charadrius vociferus) | Tom Cooney | CC BY-NC-SA 4.0 |
+| [XC1021947](https://xeno-canto.org/1021947) | Killdeer (Charadrius vociferus) | David Darrell-Lambert | CC BY-NC-SA 4.0 |
+| [XC488028](https://xeno-canto.org/488028) | Common Loon (Gavia immer) | Stanislas Wroza | CC BY-NC-SA 4.0 |
+| [XC1154922](https://xeno-canto.org/1154922) | Common Loon (Gavia immer) | Jeff Stewart | CC BY-NC-SA 4.0 |
+| [XC1200595](https://xeno-canto.org/1200595) | Laughing Kookaburra (Dacelo novaeguineae) | Richard Fuller | CC0 1.0 |
+| [XC935226](https://xeno-canto.org/935226) | Spring Peeper (Pseudacris crucifer) | Doug Hynes | CC BY-SA 4.0 |
+| [XC909110](https://xeno-canto.org/909110) | Fall Field Cricket (Gryllus pennsylvanicus) | Daniel Parker | CC BY-NC-SA 4.0 |
+| [XC907104](https://xeno-canto.org/907104) | Fall Field Cricket (Gryllus pennsylvanicus) | Daniel Parker | CC BY-NC-SA 4.0 |
+| [XC1200267](https://xeno-canto.org/1200267) | Lar Gibbon (Hylobates lar) | Ding Li Yong | CC BY-NC-ND 4.0 |
+| [XC1177102](https://xeno-canto.org/1177102) | Mantled Howler (Alouatta palliata) | Juan Freile | CC BY-NC-SA 4.0 |
+| [XC1106414](https://xeno-canto.org/1106414) | Mantled Howler (Alouatta palliata) | Bill Pyle | CC BY-NC-SA 4.0 |
+| [XC1091826](https://xeno-canto.org/1091826) | Gray Wolf (Canis lupus italicus) | Luca Baghino | CC BY-NC-SA 4.0 |
+| [XC1178233](https://xeno-canto.org/1178233) | Western Red Deer (Cervus elaphus) | Adam Gruszczyński | CC BY-NC-SA 4.0 |
+| [XC1107493](https://xeno-canto.org/1107493) | Koala (Phascolarctos cinereus) | Marc Anderson | CC BY-NC-ND 4.0 |
+| [XC1098997](https://xeno-canto.org/1098997) | Rock Hyrax (Procavia capensis) | Marc Anderson | CC BY-NC-ND 4.0 |
+| [XC1101346](https://xeno-canto.org/1101346) | Common Starling (Sturnus vulgaris) | Manuel Grosselet | CC BY-NC-SA 4.0 |
+| [XC1101010](https://xeno-canto.org/1101010) | Common Starling (Sturnus vulgaris) | Ulf Elman | CC BY-NC-ND 4.0 |
+| [XC893469](https://xeno-canto.org/893469) | Common Frog (Rana temporaria) | Joost van Bruggen | CC BY-NC-ND 4.0 |
+| [XC893471](https://xeno-canto.org/893471) | Common Frog (Rana temporaria) | Joost van Bruggen | CC BY-NC-ND 4.0 |
+| [XC1201393](https://xeno-canto.org/1201393) | Western Barn Owl (Tyto alba) | Sophie REVERDIAU | CC BY-NC-SA 4.0 |
+| [XC1200813](https://xeno-canto.org/1200813) | Western Barn Owl (Tyto alba) | Sophie REVERDIAU | CC BY-NC-SA 4.0 |
+| [XC1167044](https://xeno-canto.org/1167044) | Common Nightingale (Luscinia megarhynchos) | Meena Haribal | CC BY-NC-SA 4.0 |
+| [XC1163854](https://xeno-canto.org/1163854) | Superb Lyrebird (Menura novaehollandiae) | Romuald Mikusek | CC BY-NC-SA 4.0 |
+| [XC1084110](https://xeno-canto.org/1084110) | Northern Mockingbird (Mimus polyglottos) | Manuel Grosselet - Eva Lepiz | CC BY-NC-SA 4.0 |
+| [XC1184331](https://xeno-canto.org/1184331) | Northern Mockingbird (Mimus polyglottos) | Manuel Grosselet | CC BY-NC-SA 4.0 |
+| [XC1198493](https://xeno-canto.org/1198493) | Song Thrush (Turdus philomelos) | Lennart Jeppsson | CC BY-NC-SA 4.0 |
+
 ## Files
 
 - `speech_to_birdsong_gui.py`: the program.
+- `animal_sounds/`: the bundled recordings.
 - `windows/launcher.py` and `windows/Polk.spec`: how Polk.exe is built.
-- `.github/workflows/windows-exe.yml`: builds Polk.exe on Windows, checks that it converts a test sound and opens its window, and puts the zip on the Releases page.
+- `.github/workflows/windows-exe.yml`: builds Polk.exe on Windows, checks that it converts a test sound, matches it and opens its window, and puts the zip on the Releases page.
