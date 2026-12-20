@@ -85,6 +85,7 @@ class SpeechDictionaryApp(tk.Tk):
         self.tabs.pack(fill="both", expand=True, padx=10, pady=(0, 10))
         self._build_dictionary_tab()
         self._build_catalog_tab()
+        self._build_emotion_tab()
         self._build_credits_tab()
 
     def _build_dictionary_tab(self):
@@ -181,6 +182,126 @@ class SpeechDictionaryApp(tk.Tk):
         ttk.Button(b2, text="Remove sample", command=self._remove_sample).pack(side="left", padx=6)
         body.add(right, weight=2)
 
+    # ------------------------------------------------------------ emotion from sound
+
+    @staticmethod
+    def _signed(v, unit, digits=1):
+        if v is None:
+            return "n/a"
+        v = round(float(v), digits)
+        return f"{'+' if v > 0 else ''}{v} {unit}".strip()
+
+    def _voice_words(self, sig):
+        if not sig:
+            return "not measured"
+        return (f"pitch {self._signed(sig['pitch'], 'semitones')}, range {self._signed(sig['pitch range'], 'semitones')}, "
+                f"loudness {self._signed(sig['loudness'], 'dB')}, loudness swings {self._signed(sig['loudness variation'], 'dB')}, "
+                f"pace {self._signed(sig['pace'], 'onsets a second')}")
+
+    def _bird_words(self, d):
+        return (f"notes {self._signed(d['pitch level'], 'semitones')}, top note {self._signed(d['highest note'], 'semitones')}, "
+                f"rising steps {self._signed(100 * d['share of rising steps'], '%', 0)}, "
+                f"sound {self._signed(100 * d['share of time sounding'], '% of the time', 0)}, "
+                f"bursts {self._signed(d['bursts per second'], 'a second')}, bursts {self._signed(d['average burst length'], 's longer', 2)}")
+
+    def _build_emotion_tab(self):
+        tab = ttk.Frame(self.tabs, padding=6)
+        self.tabs.add(tab, text="Emotion from sound")
+        self.emotion_dict = psd.load_emotion_sound_dictionary()
+        self.emo_summary = tk.Text(tab, height=8, wrap="word", relief="flat", font=("Segoe UI", 10))
+        self.emo_summary.pack(fill="x")
+        body = ttk.Panedwindow(tab, orient="horizontal")
+        body.pack(fill="both", expand=True, pady=(6, 0))
+        left = ttk.Frame(body)
+        cols = ("emotion", "speech", "birdsong")
+        self.emo_tree = ttk.Treeview(left, columns=cols, show="headings", selectmode="browse", height=8)
+        for c, text, w in (("emotion", "Emotion", 110), ("speech", "Told from the voice", 150), ("birdsong", "Told from the birdsong", 160)):
+            self.emo_tree.heading(c, text=text)
+            self.emo_tree.column(c, width=w, anchor="w")
+        self.emo_tree.pack(fill="both", expand=True)
+        self.emo_tree.bind("<<TreeviewSelect>>", lambda e: self._show_emotion())
+        b = ttk.Frame(left)
+        b.pack(fill="x", pady=6)
+        ttk.Button(b, text="Read emotion from a recording...", command=lambda: self._read_emotion("speech")).pack(side="left")
+        ttk.Button(b, text="Read emotion from a birdsong file...", command=lambda: self._read_emotion("birdsong")).pack(side="left", padx=6)
+        body.add(left, weight=2)
+        right = ttk.Frame(body, padding=(8, 0, 0, 0))
+        self.emo_text = tk.Text(right, wrap="word", relief="flat", font=("Segoe UI", 10))
+        self.emo_text.pack(fill="both", expand=True)
+        body.add(right, weight=3)
+        d = self.emotion_dict
+        if not d:
+            self._set_text(self.emo_summary, "The emotion sound dictionary is missing from this copy of the program.")
+            return
+        sm = d["summary"]
+        ol = sm["other_languages"]
+        calm = sm.get("calm_vs_stirred_from_pitch", {})
+        an = sm["animals"]
+        lines = [
+            "What each emotion sounds like, whatever the words. Built from 7,442 English recordings (CREMA-D), where listeners named the emotion they heard in the voice.",
+            f"From the voice alone, on speakers and sentences the program never learned from, it names the emotion listeners heard {pct(sm['speech_unseen_speakers_and_sentences'])} of the time; "
+            f"from Polk's birdsong of the same recordings, {pct(sm['birdsong_unseen_speakers'])}. Guessing among six emotions would be right {pct(sm['chance_six_emotions'])} of the time.",
+            f"Other languages: on Persian ({ol['persian']['recordings']} recordings) it is right {pct(ol['persian']['one_recording'])} of the time, or {pct(ol['persian']['each_voice_compared_with_itself'])} when each voice is compared with its own other recordings, "
+            f"against {pct(ol['persian']['chance'])} by guessing; on Urdu ({ol['urdu']['recordings']}) {pct(ol['urdu']['one_recording'])} against {pct(ol['urdu']['chance'])}. "
+            f"Calm against stirred, from pitch alone, carries into Persian ({pct(calm.get('persian', 0))} against 50%) but not into Urdu ({pct(calm.get('urdu', 0))}).",
+            f"Animal calls with known meanings, read the same way: {an['matches_expected']} of {an['calls']} matched the emotion their meaning suggests, no better than chance, so no shared pattern was found. "
+            "Most of these calls are built by the program rather than recorded, which makes this a weak test.",
+        ]
+        self._set_text(self.emo_summary, "\n".join(lines))
+        for k, e in enumerate(d["entries"]):
+            self.emo_tree.insert("", "end", iid=str(k), values=(e["emotion"], pct(e["recognised_from_speech"]), pct(e["recognised_from_birdsong"])))
+        self.emo_tree.selection_set("0")
+
+    def _show_emotion(self):
+        sel = self.emo_tree.selection()
+        if not sel or not self.emotion_dict:
+            return
+        e = self.emotion_dict["entries"][int(sel[0])]
+        name = e["emotion"]
+        lines = [name.capitalize(), ""]
+        if name == "neutral":
+            lines.append("Neutral is the voice every other emotion is compared with.")
+        else:
+            lines.append("The voice, against the same speaker's neutral voice (English): " + self._voice_words(e["voice_vs_neutral"]) + ".")
+            lines.append("The same in Persian: " + self._voice_words(e["voice_vs_neutral_persian"]) + ".")
+            lines.append("")
+            lines.append("Polk's birdsong, against neutral birdsong: " + self._bird_words(e["birdsong_vs_neutral"]) + ".")
+        lines.append("")
+        lines.append(f"Named correctly from the voice {pct(e['recognised_from_speech'])} of the time, from the birdsong {pct(e['recognised_from_birdsong'])}.")
+        if e["animal_calls_read_as_this"]:
+            lines.append("")
+            lines.append("Animal calls that read as " + name + ": " + "; ".join(e["animal_calls_read_as_this"]) + ".")
+        self._set_text(self.emo_text, "\n".join(lines))
+
+    def _read_emotion(self, kind):
+        path = filedialog.askopenfilename(
+            title="Choose a birdsong file Polk made" if kind == "birdsong" else "Choose a recording of someone speaking",
+            filetypes=[("Audio", "*.wav *.mp3 *.flac *.ogg *.m4a"), ("All files", "*.*")])
+        if not path:
+            return
+
+        def work():
+            y = psd.load_audio(path)
+            bird_model = psd.birdsong_emotion_model()
+            out = [os.path.basename(path), ""]
+            if kind == "speech":
+                voice = self.emotion_model.predict(psd.emotion_features(y))
+                track = psd.birdsong_track(y, octave_shift=3.0)
+                bird = bird_model.predict(psd.birdsong_emotion_features(psd.render_track(track))) if track else {}
+                out.append("From the voice: " + ", ".join(f"{k} {pct(v)}" for k, v in sorted(voice.items(), key=lambda kv: -kv[1])) + ".")
+                if bird:
+                    out.append("From its birdsong alone: " + ", ".join(f"{k} {pct(v)}" for k, v in sorted(bird.items(), key=lambda kv: -kv[1])) + ".")
+            else:
+                bird = bird_model.predict(psd.birdsong_emotion_features(y))
+                out.append("From the birdsong: " + ", ".join(f"{k} {pct(v)}" for k, v in sorted(bird.items(), key=lambda kv: -kv[1])) + ".")
+                out.append("This reading works best on the birdsong of a whole phrase made at Polk's usual setting of three octaves up.")
+            out.append("")
+            out.append("These are hints: the program is right about half the time on English voices it has not heard.")
+            self._jobs.put(("emotion_text", "\n".join(out)))
+            return ("ok", "Read the emotion of " + os.path.basename(path) + ".")
+
+        self._run("Reading the emotion...", work)
+
     def _build_credits_tab(self):
         tab = ttk.Frame(self.tabs, padding=10)
         self.tabs.add(tab, text="Sources and credits")
@@ -232,6 +353,8 @@ class SpeechDictionaryApp(tk.Tk):
                     k, n, label = value
                     self.progress.configure(maximum=max(n, 1), value=k)
                     self.status.set(label)
+                elif kind == "emotion_text":
+                    self._set_text(self.emo_text, value)
                 elif kind == "done":
                     self._finish(value)
         except queue.Empty:

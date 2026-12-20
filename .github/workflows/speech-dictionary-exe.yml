@@ -67,6 +67,8 @@ jobs:
           if (-not $r.first_words_complete) { throw "The dictionary does not cover the first 20 words" }
           if ($r.empty_forms -gt 0) { throw "Some birdsong forms are empty" }
           if ($r.internet_added -lt 1) { throw "Nothing was learned from the internet" }
+          if ($r.emotion_dictionary_emotions.Count -ne 6) { throw "The emotion sound dictionary did not load" }
+          if (-not $r.emotion_tab_text) { throw "The emotion tab is empty" }
           $bytes = [System.IO.File]::ReadAllBytes("dist\Polk Speech Dictionary\PolkSpeechDictionary.exe")
           $pe = [BitConverter]::ToInt32($bytes, 0x3C)
           $sub = [BitConverter]::ToUInt16($bytes, $pe + 0x5C)

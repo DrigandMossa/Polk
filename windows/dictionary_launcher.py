@@ -57,6 +57,10 @@ def self_check(out_path, export_dir=None):
             psd.export_dictionary(d, export_dir)
             result["exported_files"] = sum(len(fs) for _, _, fs in os.walk(export_dir))
 
+        ed = psd.load_emotion_sound_dictionary()
+        result["emotion_dictionary_emotions"] = [e["emotion"] for e in ed["entries"]]
+        bird_model = psd.birdsong_emotion_model()
+
         rec = psd.Recognizer()
         emo = psd.EmotionModel()
         cat = psd.Catalog(path=os.path.join(tempfile.gettempdir(), "polk_check_catalog.json.gz"), include_bundled=False)
@@ -65,6 +69,14 @@ def self_check(out_path, export_dir=None):
         added, failed = psd.gather_from_internet(plan, cat, rec, emo)
         result["internet_added"] = added
         result["internet_failed"] = failed
+        result["birdsong_emotion_readings"] = {}
+        for s in cat.own:
+            if s.get("file") and os.path.isfile(s["file"]):
+                y = psd.load_audio(s["file"])
+                t = psd.birdsong_track(y, octave_shift=3.0)
+                if t:
+                    r = psd.read_birdsong_emotion(psd.render_track(t), bird_model)
+                    result["birdsong_emotion_readings"][s["id"]] = max(r, key=r.get)
         result["learned"] = [{
             "id": s["id"], "heard": s["heard"], "emotion": s["emotion"], "listeners_heard": s.get("labelled_emotion"),
             "tone": s["tone"], "words": [(w["word"], w["form"]) for w in s["words"]],
@@ -78,6 +90,11 @@ def self_check(out_path, export_dir=None):
 
         def finish():
             try:
+                gui.tabs.select(2)
+                gui.emo_tree.selection_set("0")
+                gui._show_emotion()
+                gui.update()
+                result["emotion_tab_text"] = gui.emo_text.get("1.0", "end")[:200]
                 gui.tabs.select(0)
                 gui.dict_tree.selection_set("0")
                 gui._show_entry()

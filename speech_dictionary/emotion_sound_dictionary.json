@@ -1,0 +1,350 @@
+{
+ "version": 1,
+ "summary": {
+  "speech_unseen_speakers_and_sentences": 0.459,
+  "birdsong_unseen_speakers": 0.443,
+  "chance_six_emotions": 0.167,
+  "other_languages": {
+   "urdu": {
+    "one_recording": 0.285,
+    "each_voice_compared_with_itself": 0.302,
+    "chance": 0.25,
+    "recordings": 400
+   },
+   "persian": {
+    "one_recording": 0.185,
+    "each_voice_compared_with_itself": 0.291,
+    "chance": 0.2,
+    "recordings": 2775
+   }
+  },
+  "calm_vs_stirred_from_pitch": {
+   "chance": 0.5,
+   "urdu": 0.535,
+   "persian": 0.716
+  },
+  "animals": {
+   "calls": 38,
+   "matches_expected": 8,
+   "p_value": 0.3344,
+   "expected": {
+    "aggression": "anger",
+    "alarm": "fear",
+    "contact": "neutral",
+    "courtship_food_territory": "happy"
+   }
+  }
+ },
+ "entries": [
+  {
+   "emotion": "anger",
+   "voice_vs_neutral": {
+    "pitch": 4.6,
+    "pitch range": 1.75,
+    "pitch jumps": -0.22,
+    "loudness": 9.97,
+    "loudness variation": 3.11,
+    "pace": -0.88,
+    "brightness": 0.23,
+    "breathiness or harshness": -0.37,
+    "share of voiced sound": -0.0,
+    "speakers": 91
+   },
+   "voice_vs_neutral_persian": {
+    "pitch": 5.21,
+    "pitch range": -1.07,
+    "pitch jumps": -0.09,
+    "loudness": 0.2,
+    "loudness variation": -0.15,
+    "pace": -0.14,
+    "brightness": 0.23,
+    "breathiness or harshness": 0.71,
+    "share of voiced sound": 0.0,
+    "speakers": 70
+   },
+   "birdsong": {
+    "pitch level": -0.12,
+    "highest note": 4.94,
+    "lowest note": -6.83,
+    "share of rising steps": 0.19,
+    "share of time sounding": 0.64,
+    "bursts per second": 1.3,
+    "average burst length": 0.66,
+    "loudness variation": 8.1
+   },
+   "birdsong_vs_neutral": {
+    "pitch level": 5.67,
+    "highest note": 4.79,
+    "lowest note": 3.74,
+    "share of rising steps": 0.05,
+    "share of time sounding": -0.06,
+    "bursts per second": -0.87,
+    "average burst length": 0.25,
+    "loudness variation": 0.64
+   },
+   "recognised_from_speech": 0.611,
+   "recognised_from_birdsong": 0.508,
+   "animal_calls_read_as_this": [
+    "Zebra Finch: Distance Call (DC)",
+    "Zebra Finch: Tet Call (Te)",
+    "Zebra Finch: Directed / Undirected Song (Sg)",
+    "Black-capped Chickadee: Chick-a-dee Mobbing Call",
+    "Black-capped Chickadee: Fee-Bee Territory Song",
+    "Bottlenose Dolphin: Signature Whistle",
+    "Gunnison's Prairie Dog: Descriptor Alarm Bark",
+    "Vervet Monkey: Eagle Alarm Chutter",
+    "Japanese Tit: Jar-Jar Snake Alarm",
+    "Domestic Chicken: Food Call (Tidbitting)",
+    "Common Loon: Tremolo",
+    "Mourning Dove: Perch Coo",
+    "Red-winged Blackbird: Conk-la-ree Song",
+    "American Bullfrog: Advertisement Call",
+    "Spring Peeper: Peep Advertisement Call",
+    "Fall Field Cricket: Calling Song",
+    "Koala: Male Bellow",
+    "Mantled Howler Monkey: Howl",
+    "Horse: Whinny (Neigh)"
+   ]
+  },
+  {
+   "emotion": "disgust",
+   "voice_vs_neutral": {
+    "pitch": 1.24,
+    "pitch range": 1.29,
+    "pitch jumps": 0.09,
+    "loudness": 3.29,
+    "loudness variation": 1.16,
+    "pace": -0.6,
+    "brightness": 0.12,
+    "breathiness or harshness": -0.05,
+    "share of voiced sound": 0.0,
+    "speakers": 90
+   },
+   "voice_vs_neutral_persian": null,
+   "birdsong": {
+    "pitch level": -4.53,
+    "highest note": 1.72,
+    "lowest note": -9.87,
+    "share of rising steps": 0.16,
+    "share of time sounding": 0.68,
+    "bursts per second": 1.8,
+    "average burst length": 0.48,
+    "loudness variation": 7.64
+   },
+   "birdsong_vs_neutral": {
+    "pitch level": 1.26,
+    "highest note": 1.57,
+    "lowest note": 0.7,
+    "share of rising steps": 0.02,
+    "share of time sounding": -0.02,
+    "bursts per second": -0.37,
+    "average burst length": 0.07,
+    "loudness variation": 0.18
+   },
+   "recognised_from_speech": 0.422,
+   "recognised_from_birdsong": 0.393,
+   "animal_calls_read_as_this": []
+  },
+  {
+   "emotion": "fear",
+   "voice_vs_neutral": {
+    "pitch": 2.94,
+    "pitch range": 2.14,
+    "pitch jumps": 0.01,
+    "loudness": 3.34,
+    "loudness variation": 1.77,
+    "pace": -0.24,
+    "brightness": 0.15,
+    "breathiness or harshness": 0.02,
+    "share of voiced sound": -0.0,
+    "speakers": 89
+   },
+   "voice_vs_neutral_persian": {
+    "pitch": 3.08,
+    "pitch range": 0.66,
+    "pitch jumps": 0.39,
+    "loudness": -1.13,
+    "loudness variation": 1.41,
+    "pace": -0.98,
+    "brightness": 0.05,
+    "breathiness or harshness": 0.28,
+    "share of voiced sound": -0.0,
+    "speakers": 23
+   },
+   "birdsong": {
+    "pitch level": -0.96,
+    "highest note": 3.79,
+    "lowest note": -8.2,
+    "share of rising steps": 0.18,
+    "share of time sounding": 0.66,
+    "bursts per second": 1.92,
+    "average burst length": 0.47,
+    "loudness variation": 7.99
+   },
+   "birdsong_vs_neutral": {
+    "pitch level": 4.83,
+    "highest note": 3.64,
+    "lowest note": 2.37,
+    "share of rising steps": 0.04,
+    "share of time sounding": -0.04,
+    "bursts per second": -0.25,
+    "average burst length": 0.06,
+    "loudness variation": 0.53
+   },
+   "recognised_from_speech": 0.226,
+   "recognised_from_birdsong": 0.155,
+   "animal_calls_read_as_this": [
+    "Northern Cardinal: Metallic Chip Call",
+    "Vervet Monkey: Leopard Alarm Bark",
+    "Vervet Monkey: Snake Alarm Chutter",
+    "Meerkat: Aerial Predator Alarm",
+    "Domestic Dog: Alert Bark",
+    "Domestic Cat: Defensive Hiss",
+    "Blue Jay: Jeer Call",
+    "Killdeer: Kill-deer Alarm Call",
+    "Western Diamondback Rattlesnake: Rattle",
+    "Laughing Kookaburra: Laugh Chorus"
+   ]
+  },
+  {
+   "emotion": "happy",
+   "voice_vs_neutral": {
+    "pitch": 3.99,
+    "pitch range": 3.23,
+    "pitch jumps": -0.1,
+    "loudness": 5.43,
+    "loudness variation": 2.31,
+    "pace": -0.2,
+    "brightness": 0.1,
+    "breathiness or harshness": -0.29,
+    "share of voiced sound": -0.0,
+    "speakers": 83
+   },
+   "voice_vs_neutral_persian": {
+    "pitch": 2.59,
+    "pitch range": 1.31,
+    "pitch jumps": 0.27,
+    "loudness": -0.17,
+    "loudness variation": 0.1,
+    "pace": -0.4,
+    "brightness": 0.06,
+    "breathiness or harshness": 0.02,
+    "share of voiced sound": 0.0,
+    "speakers": 46
+   },
+   "birdsong": {
+    "pitch level": 0.15,
+    "highest note": 6.62,
+    "lowest note": -8.0,
+    "share of rising steps": 0.2,
+    "share of time sounding": 0.66,
+    "bursts per second": 1.73,
+    "average burst length": 0.54,
+    "loudness variation": 8.1
+   },
+   "birdsong_vs_neutral": {
+    "pitch level": 5.94,
+    "highest note": 6.47,
+    "lowest note": 2.57,
+    "share of rising steps": 0.06,
+    "share of time sounding": -0.04,
+    "bursts per second": -0.44,
+    "average burst length": 0.13,
+    "loudness variation": 0.64
+   },
+   "recognised_from_speech": 0.439,
+   "recognised_from_birdsong": 0.486,
+   "animal_calls_read_as_this": [
+    "Domestic Cat: Soliciting Meow"
+   ]
+  },
+  {
+   "emotion": "neutral",
+   "voice_vs_neutral": null,
+   "voice_vs_neutral_persian": null,
+   "birdsong": {
+    "pitch level": -5.79,
+    "highest note": 0.15,
+    "lowest note": -10.57,
+    "share of rising steps": 0.14,
+    "share of time sounding": 0.7,
+    "bursts per second": 2.17,
+    "average burst length": 0.41,
+    "loudness variation": 7.46
+   },
+   "birdsong_vs_neutral": {
+    "pitch level": 0.0,
+    "highest note": 0.0,
+    "lowest note": 0.0,
+    "share of rising steps": 0.0,
+    "share of time sounding": 0.0,
+    "bursts per second": 0.0,
+    "average burst length": 0.0,
+    "loudness variation": 0.0
+   },
+   "recognised_from_speech": 0.338,
+   "recognised_from_birdsong": 0.451,
+   "animal_calls_read_as_this": [
+    "Rhesus Macaque: Coo Call"
+   ]
+  },
+  {
+   "emotion": "sad",
+   "voice_vs_neutral": {
+    "pitch": -0.2,
+    "pitch range": -0.25,
+    "pitch jumps": 0.05,
+    "loudness": -1.69,
+    "loudness variation": -0.78,
+    "pace": 0.06,
+    "brightness": -0.05,
+    "breathiness or harshness": 0.03,
+    "share of voiced sound": 0.0,
+    "speakers": 79
+   },
+   "voice_vs_neutral_persian": {
+    "pitch": 0.73,
+    "pitch range": 3.6,
+    "pitch jumps": 0.95,
+    "loudness": -1.64,
+    "loudness variation": 1.95,
+    "pace": -0.93,
+    "brightness": 0.12,
+    "breathiness or harshness": 0.43,
+    "share of voiced sound": -0.02,
+    "speakers": 56
+   },
+   "birdsong": {
+    "pitch level": -4.05,
+    "highest note": 0.95,
+    "lowest note": -9.84,
+    "share of rising steps": 0.16,
+    "share of time sounding": 0.71,
+    "bursts per second": 2.13,
+    "average burst length": 0.4,
+    "loudness variation": 7.03
+   },
+   "birdsong_vs_neutral": {
+    "pitch level": 1.74,
+    "highest note": 0.8,
+    "lowest note": 0.73,
+    "share of rising steps": 0.02,
+    "share of time sounding": 0.01,
+    "bursts per second": -0.04,
+    "average burst length": -0.01,
+    "loudness variation": -0.43
+   },
+   "recognised_from_speech": 0.72,
+   "recognised_from_birdsong": 0.662,
+   "animal_calls_read_as_this": [
+    "Domestic Chicken: Aerial Alarm Scream",
+    "Domestic Dog: Warning Growl",
+    "Gray Wolf: Howl",
+    "Common Loon: Wail",
+    "Red Deer: Rutting Roar",
+    "Lar Gibbon: Great Call",
+    "Domestic Cow: Mother\u2013Calf Contact Moo"
+   ]
+  }
+ ]
+}

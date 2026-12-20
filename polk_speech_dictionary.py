@@ -366,6 +366,132 @@ def emotion_features(y, sr=SR):
     return np.nan_to_num(np.asarray(feats, dtype=np.float64))
 
 
+BIRDSONG_FEATURE_NAMES = [
+    "pitch level", "pitch spread", "pitch range", "pitch slope", "pitch jumps",
+    "share of rising steps", "share of falling steps", "highest note", "lowest note",
+    "loudness variation", "loudness flicker", "peak over average loudness",
+    "share of time sounding", "bursts per second", "average burst length", "longest burst", "length",
+]
+
+
+def birdsong_emotion_features(y, sr=SR):
+    """Measurements of a birdsong taken from the birdsong audio alone: where its
+    notes sit and move, how its loudness rises and falls, and the rhythm of its
+    bursts. They work on any birdsong file Polk made, with no speech needed."""
+    import librosa
+
+    y = np.asarray(y, dtype=np.float32)
+    if len(y) < 2048:
+        y = np.pad(y, (0, 2048 - len(y)))
+    hop = 256
+    S = np.abs(librosa.stft(y, n_fft=1024, hop_length=hop))
+    freqs = librosa.fft_frequencies(sr=sr, n_fft=1024)
+    band = (freqs >= 700) & (freqs <= 6500)
+    Sb = S[band]
+    peak = Sb.max(axis=0)
+    hz = freqs[band][np.argmax(Sb, axis=0)]
+    db = 20 * np.log10(peak + 1e-9)
+    on = db > db.max() - 35
+    if on.sum() < 3:
+        return np.zeros(len(BIRDSONG_FEATURE_NAMES))
+    st = 12 * np.log2(np.maximum(hz[on], 1.0) / VOICE_TARGET_HZ)
+    d = np.diff(st)
+    t = np.linspace(0, 1, len(st))
+    slope = float(np.polyfit(t, st, 1)[0]) if len(st) >= 3 else 0.0
+    ddb = db[on]
+    run, lengths = 0, []
+    for v in on:
+        if v:
+            run += 1
+        elif run:
+            if run >= 2:
+                lengths.append(run)
+            run = 0
+    if run >= 2:
+        lengths.append(run)
+    frame_s = hop / float(sr)
+    total_s = len(y) / float(sr)
+    lin = 10 ** (ddb / 20)
+    feats = [
+        float(np.median(st)), float(np.std(st)), float(np.percentile(st, 90) - np.percentile(st, 10)), slope,
+        float(np.mean(np.abs(d))) if len(d) else 0.0,
+        float(np.mean(d > 0.5)) if len(d) else 0.0, float(np.mean(d < -0.5)) if len(d) else 0.0,
+        float(np.percentile(st, 95)), float(np.percentile(st, 5)),
+        float(np.std(ddb)), float(np.mean(np.abs(np.diff(ddb)))) if len(ddb) > 1 else 0.0,
+        float(20 * np.log10(lin.max() / (lin.mean() + 1e-9))),
+        float(on.mean()), float(len(lengths) / max(total_s, 0.05)),
+        float(np.mean(lengths) * frame_s) if lengths else 0.0, float(np.max(lengths) * frame_s) if lengths else 0.0,
+        float(on.sum() * frame_s),
+    ]
+    return np.nan_to_num(np.asarray(feats, dtype=np.float64))
+
+
+STRUCTURE_FEATURE_NAMES = [
+    "pitch spread", "pitch range", "pitch slope", "pitch jumps", "share of rising steps", "share of falling steps",
+    "share of pitched sound", "harshness", "loudness variation", "loudness flicker", "peak over average loudness",
+    "bursts per second", "average burst length", "length",
+]
+
+
+def structure_features(y, sr=SR, fmin=65.0, fmax=500.0):
+    """Measurements that do not depend on how high or low a voice is, so a person,
+    a bird or a dog can be measured alike: how the pitch moves (in semitones), how
+    harsh or noisy the sound is, and how its loudness and bursts come and go.
+    fmin and fmax are the pitch range to look in (65 to 500 Hz for a human voice)."""
+    import librosa
+
+    y = np.asarray(y, dtype=np.float32)
+    fmax = float(min(fmax, sr / 2 * 0.95))
+    fmin = float(max(fmin, 20.0))
+    frame = int(2 ** np.ceil(np.log2(max(2048, 3 * sr / fmin))))
+    if len(y) < frame:
+        y = np.pad(y, (0, frame - len(y)))
+    hop = 256
+    f0 = librosa.yin(y, fmin=fmin, fmax=fmax, sr=sr, frame_length=frame, hop_length=hop)
+    rms = librosa.feature.rms(y=y, frame_length=1024, hop_length=hop)[0]
+    n = min(len(f0), len(rms))
+    f0, rms = f0[:n], rms[:n]
+    db = 20 * np.log10(rms + 1e-9)
+    on = db > db.max() - 35
+    flat = librosa.feature.spectral_flatness(y=y, n_fft=1024, hop_length=hop)[0][:n]
+    # A frame is pitched when its pitch is steady against its neighbours.
+    lf = np.log2(np.maximum(f0, 1.0))
+    steady = np.zeros(n, dtype=bool)
+    steady[1:-1] = (np.abs(lf[1:-1] - lf[:-2]) < 0.1) & (np.abs(lf[2:] - lf[1:-1]) < 0.1)
+    pitched = on & steady & (f0 > fmin * 1.05) & (f0 < fmax * 0.95)
+    st = 12 * lf[pitched]
+    d = np.diff(st) if len(st) > 1 else np.zeros(1)
+    slope = float(np.polyfit(np.linspace(0, 1, len(st)), st, 1)[0]) if len(st) >= 3 else 0.0
+    runs, lengths = 0, []
+    for v in on:
+        if v:
+            runs += 1
+        elif runs:
+            if runs >= 2:
+                lengths.append(runs)
+            runs = 0
+    if runs >= 2:
+        lengths.append(runs)
+    frame_s = hop / float(sr)
+    total_s = len(y) / float(sr)
+    ddb = db[on]
+    lin = 10 ** (ddb / 20)
+    feats = [
+        float(np.std(st)) if len(st) > 1 else 0.0,
+        float(np.percentile(st, 90) - np.percentile(st, 10)) if len(st) > 1 else 0.0,
+        slope, float(np.mean(np.abs(d))),
+        float(np.mean(d > 0.3)), float(np.mean(d < -0.3)),
+        float(pitched.sum() / max(on.sum(), 1)),
+        float(np.mean(np.log(flat[on] + 1e-6))) if on.any() else 0.0,
+        float(np.std(ddb)), float(np.mean(np.abs(np.diff(ddb)))) if len(ddb) > 1 else 0.0,
+        float(20 * np.log10(lin.max() / (lin.mean() + 1e-9))),
+        float(len(lengths) / max(total_s, 0.05)),
+        float(np.mean(lengths) * frame_s) if lengths else 0.0,
+        float(on.sum() * frame_s),
+    ]
+    return np.nan_to_num(np.asarray(feats, dtype=np.float64))
+
+
 class EmotionModel:
     """A small model (multinomial logistic regression) that reads emotion_features()."""
 
@@ -387,6 +513,24 @@ class EmotionModel:
         p = np.exp(logits)
         p /= p.sum()
         return {lab: round(float(v), 3) for lab, v in zip(self.labels, p)}
+
+
+def birdsong_emotion_model():
+    """The model that reads emotion from birdsong audio alone (see BIRDSONG_FEATURE_NAMES)."""
+    return EmotionModel(bundled_path("birdsong_emotion_model.json"))
+
+
+def read_birdsong_emotion(y, model=None, sr=SR):
+    model = model or birdsong_emotion_model()
+    return model.predict(birdsong_emotion_features(y, sr))
+
+
+def load_emotion_sound_dictionary():
+    p = bundled_path("emotion_sound_dictionary.json")
+    if not os.path.isfile(p):
+        return None
+    with open(p, "r", encoding="utf-8") as f:
+        return json.load(f)
 
 
 def describe_tone(feats, speaker_pitch=None):

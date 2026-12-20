@@ -90,6 +90,17 @@ The dictionary that ships with the program was built from 11,042 recordings and 
 
 How sure it is: speech recognition is reliable for short words and clear speech and makes mistakes on longer sentences; recordings from the internet use their known text to place each word. The emotion model names the emotion listeners heard about half the time on voices it never saw (guessing would be right one time in six), so read it as a hint.
 
+### Emotion from sound
+
+The Emotion from sound tab is a dictionary of what each emotion (anger, disgust, fear, happy, neutral, sad) sounds like, whatever the words: how the voice changes against the same speaker's neutral voice, and how Polk's birdsong of it changes. It reads the emotion of any recording, from the voice and from its birdsong, and of any birdsong file Polk made.
+
+- **From the voice, whatever the words:** on English speakers and sentences it never learned from, it names the emotion listeners heard 46% of the time. Guessing among six would be right 17% of the time. Anger (61%) and sadness (72%) are the clearest; fear (23%) is the hardest.
+- **From the birdsong alone:** on speakers it never learned from, 44%. Sadness (66%), anger (51%) and happiness (49%) carry through the birdsong; fear (16%) does not. Anger against sadness is told apart 91% of the time. What carries it: how high the notes sit, the highest note, how much of the time the birdsong sounds, and how many of its steps rise.
+- **Other languages:** tried on Persian (ShEMO, 2,775 recordings) and Urdu (400 recordings). Naming one of the six emotions falls close to guessing in both: Persian 18%, or 29% when each voice is compared with its own other recordings, against 20%; Urdu 28% against 25%. Whether a voice is calm (neutral, sad) or stirred (anger, fear, happy) does carry into Persian: 72% from pitch alone, against 50%. In both English and Persian, anger, fear and happiness raise the pitch, by about 2.5 to 5 semitones.
+- **Animal calls with known meanings:** the calls were measured the same way, using only measurements that do not depend on how high a species' voice is, and read as human emotions. 8 of 38 matched the emotion their meaning suggests (alarm as fear, aggression as anger, contact as neutral, courtship and food calls as happy), no better than chance. Most of those calls are built by Polk rather than recorded, so this test is weak.
+
+The English recordings train the readings that ship with the program. The Persian and Urdu recordings were only used to test them and are not included. `tools/birdsong_emotion_study.py` and `tools/emotion_sound_study.py` make these results.
+
 ### Run Polk Speech Dictionary
 
 On Windows, open this repository's **Releases** page and download `Polk-Speech-Dictionary-windows.zip` from the release named Polk Speech Dictionary for Windows. Unzip it, open the `Polk Speech Dictionary` folder and double-click `PolkSpeechDictionary.exe`. It opens with no console window and needs no Python. The zip also holds `Birdsong dictionary`, every word's birdsong as WAV files with `dictionary.csv`.
@@ -106,6 +117,7 @@ python polk_speech_dictionary_gui.py
 - [AudioMNIST](https://github.com/soerenab/AudioMNIST): 60 speakers saying the digits, MIT License. Becker, Vielhaben, Ackermann, Mueller, Lapuschkin and Samek.
 - [CREMA-D](https://github.com/CheyneyComputerScience/CREMA-D): 91 actors saying 12 sentences in six emotions, Open Database License 1.0, contents under the Database Contents License 1.0. Cao, Cooper, Keutmann, Gur, Nenkova and Verma.
 - [PocketSphinx](https://github.com/cmusphinx/pocketsphinx) and its US English model, BSD licence.
+- Testing only, not included: [ShEMO](https://github.com/mansourehk/ShEMO), Persian emotional speech, free for academic use (Mohamad Nezami, Jamshid Lou and Karami, Language Resources and Evaluation, 2019), and the [URDU dataset](https://github.com/siddiquelatif/URDU-Dataset), Urdu emotional speech, for research use (Latif, Qayyum, Usman and Qadir, "Cross Lingual Speech Emotion Recognition: Urdu vs. Western Languages", 2018).
 
 No human recordings are kept in this repository. `speech_dictionary/` holds what was learned from them; see `speech_dictionary/README.md` for its licences.
 
@@ -184,7 +196,7 @@ The other recordings below are not included in this repository. Their spectrogra
 - `speech_to_birdsong_gui.py`: the program.
 - `animal_sounds/`: the bundled recordings.
 - `polk_speech_dictionary.py` and `polk_speech_dictionary_gui.py`: Polk Speech Dictionary. `requirements-speech-dictionary.txt` lists what it needs.
-- `speech_dictionary/`: its dictionary, catalog and emotion model; `tools/build_bundled_dictionary.py` builds them.
+- `speech_dictionary/`: its dictionary, catalog, emotion models and emotion sound dictionary; the scripts in `tools/` build them.
 - `windows/dictionary_launcher.py`, `windows/PolkSpeechDictionary.spec` and `.github/workflows/speech-dictionary-exe.yml`: how PolkSpeechDictionary.exe is built and checked.
 - `windows/launcher.py` and `windows/Polk.spec`: how Polk.exe is built.
 - `.github/workflows/windows-exe.yml`: builds Polk.exe on Windows, checks that it converts a test sound, matches it and opens its window, and puts the zip on the Releases page.

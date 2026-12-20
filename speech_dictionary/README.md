@@ -2,9 +2,11 @@
 
 - `dictionary.json`: the birdsong dictionary that ships with the program. Each word keeps its most common birdsong form, up to two other forms and one form for each emotion, as pitch and loudness tracks that the program turns into sound.
 - `bundled_catalog.json.gz`: what Polk learned from 11,042 recordings: the words, when each was said, the tone, the emotion and each word's birdsong track. It holds no human audio.
-- `emotion_model.json`: the emotion model, trained on CREMA-D with the emotion listeners heard from the voice alone.
+- `emotion_model.json`: the emotion model for voices, trained on CREMA-D with the emotion listeners heard from the voice alone.
+- `birdsong_emotion_model.json`: the emotion model for birdsong, trained on Polk's birdsong of the same CREMA-D recordings.
+- `emotion_sound_dictionary.json`: what each emotion sounds like in the voice and in the birdsong, and how well each is told apart.
 
-All three are made by `tools/build_bundled_dictionary.py`.
+These are made by the scripts in `tools/`.
 
 ## Licences
 
