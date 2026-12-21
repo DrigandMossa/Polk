@@ -6,7 +6,11 @@
 - `birdsong_emotion_model.json`: the emotion model for birdsong, trained on Polk's birdsong of the same CREMA-D recordings.
 - `emotion_sound_dictionary.json`: what each emotion sounds like in the voice and in the birdsong, and how well each is told apart.
 
-These are made by the scripts in `tools/`.
+- `learned_measurements.json.gz`: measurements of the CREMA-D voices and of 421 xeno-canto animal recordings (listed in `animal_sources.txt`), which the Learning tab builds on. No audio.
+- `learned_models.json`: the trained readings (six emotions and calm or stirred for voices, calm or stirred for birdsong, calm or stirred and situation for animals) and their scores.
+- `human_animal_dictionary.json`: the simplified dictionary that sets human emotions beside animal calls.
+
+The speech files are made by the scripts in `tools/`.
 
 ## Licences
 

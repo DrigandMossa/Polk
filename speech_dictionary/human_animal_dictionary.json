@@ -1,0 +1,210 @@
+{
+ "version": 1,
+ "how": "Each human emotion is compared with the same speaker's neutral voice, and each animal call with calm calls of the same species, on 14 measurements that do not depend on how high a voice is. similarity_r is how alike the two patterns are (1 is the same shape, 0 unrelated); p_value is how often shuffled animal labels matched as well; with this many comparisons, a few small p-values are expected by chance.",
+ "counts": {
+  "birds": {
+   "alarm": 80,
+   "begging": 83,
+   "call": 93,
+   "song": 96,
+   "species": 41
+  },
+  "frogs": {
+   "advertisement": 20,
+   "distress": 12,
+   "species": 11
+  },
+  "mammals": {
+   "alarm": 11,
+   "call": 26,
+   "species": 5
+  }
+ },
+ "entries": [
+  {
+   "meaning": "Danger nearby (alarm)",
+   "human": "fear",
+   "animal": "bird alarm calls against songs",
+   "human_sound": [
+    "quicker loudness changes (+0.54)",
+    "louder swings (+0.54)",
+    "less: longer bursts (-0.45)",
+    "more bursts a second (+0.36)"
+   ],
+   "animal_sound": [
+    "harsher, noisier sound (+0.44)",
+    "less: more falling steps (-0.42)",
+    "quicker loudness changes (+0.40)",
+    "less: sharper loudness peaks (-0.20)"
+   ],
+   "shared": [
+    "quicker loudness changes"
+   ],
+   "similarity_r": 0.14,
+   "p_value": 0.303,
+   "verdict": "no clear match",
+   "human_reading_ranks_animal_call_as_more_stirred": 0.604
+  },
+  {
+   "meaning": "Danger nearby (alarm)",
+   "human": "stirred (anger, fear, happy)",
+   "animal": "bird alarm calls against contact calls",
+   "human_sound": [
+    "quicker loudness changes (+1.15)",
+    "louder swings (+1.00)",
+    "less: longer bursts (-0.83)",
+    "less: harsher, noisier sound (-0.67)"
+   ],
+   "animal_sound": [
+    "less: sharper loudness peaks (-0.31)",
+    "less: more falling steps (-0.25)",
+    "louder swings (+0.20)",
+    "less: bigger pitch jumps (-0.19)"
+   ],
+   "shared": [
+    "bigger pitch jumps (less)",
+    "more falling steps (less)",
+    "louder swings",
+    "quicker loudness changes"
+   ],
+   "similarity_r": 0.37,
+   "p_value": 0.052,
+   "verdict": "leans the same way",
+   "human_reading_ranks_animal_call_as_more_stirred": 0.577
+  },
+  {
+   "meaning": "Danger nearby (alarm)",
+   "human": "stirred (anger, fear, happy)",
+   "animal": "mammal alarm calls against contact calls",
+   "human_sound": [
+    "quicker loudness changes (+1.15)",
+    "louder swings (+1.00)",
+    "less: longer bursts (-0.83)",
+    "less: harsher, noisier sound (-0.67)"
+   ],
+   "animal_sound": [
+    "louder swings (+0.58)",
+    "less: wider pitch range (-0.45)",
+    "more tonal sound (+0.43)",
+    "less: bigger pitch jumps (-0.43)"
+   ],
+   "shared": [
+    "bigger pitch jumps (less)",
+    "more rising steps (less)",
+    "more falling steps (less)",
+    "harsher, noisier sound (less)",
+    "louder swings",
+    "more bursts a second",
+    "longer bursts (less)"
+   ],
+   "similarity_r": 0.57,
+   "p_value": 0.7195,
+   "verdict": "no clear match",
+   "human_reading_ranks_animal_call_as_more_stirred": 0.643
+  },
+  {
+   "meaning": "Threat (aggression)",
+   "human": "anger",
+   "animal": "bird alarm calls against songs",
+   "human_sound": [
+    "harsher, noisier sound (+0.51)",
+    "pitch rising across the call (+0.38)",
+    "less: wider pitch range (-0.19)",
+    "less: pitch more spread out (-0.18)"
+   ],
+   "animal_sound": [
+    "harsher, noisier sound (+0.44)",
+    "less: more falling steps (-0.42)",
+    "quicker loudness changes (+0.40)",
+    "less: sharper loudness peaks (-0.20)"
+   ],
+   "shared": [
+    "harsher, noisier sound"
+   ],
+   "similarity_r": 0.73,
+   "p_value": 0.006,
+   "verdict": "matches",
+   "human_reading_ranks_animal_call_as_more_stirred": null
+  },
+  {
+   "meaning": "Need (begging, asking for food)",
+   "human": "sadness",
+   "animal": "bird begging calls against contact calls",
+   "human_sound": [
+    "longer sound (+0.44)",
+    "less: louder swings (-0.36)",
+    "longer bursts (+0.31)",
+    "less: quicker loudness changes (-0.30)"
+   ],
+   "animal_sound": [
+    "longer bursts (+0.71)",
+    "less: quicker loudness changes (-0.66)",
+    "harsher, noisier sound (+0.64)",
+    "longer sound (+0.56)"
+   ],
+   "shared": [
+    "louder swings (less)",
+    "quicker loudness changes (less)",
+    "sharper loudness peaks (less)",
+    "longer bursts",
+    "longer sound"
+   ],
+   "similarity_r": 0.75,
+   "p_value": 0.03,
+   "verdict": "matches",
+   "human_reading_ranks_animal_call_as_more_stirred": null
+  },
+  {
+   "meaning": "Distress (caught or hurt)",
+   "human": "fear",
+   "animal": "frog distress calls against advertisement calls",
+   "human_sound": [
+    "quicker loudness changes (+0.54)",
+    "louder swings (+0.54)",
+    "less: longer bursts (-0.45)",
+    "more bursts a second (+0.36)"
+   ],
+   "animal_sound": [
+    "pitch more spread out (+0.52)",
+    "wider pitch range (+0.50)",
+    "less: longer sound (-0.46)",
+    "less: longer bursts (-0.43)"
+   ],
+   "shared": [
+    "pitch more spread out",
+    "more bursts a second",
+    "longer bursts (less)",
+    "longer sound (less)"
+   ],
+   "similarity_r": 0.34,
+   "p_value": 0.3725,
+   "verdict": "no clear match",
+   "human_reading_ranks_animal_call_as_more_stirred": 0.492
+  },
+  {
+   "meaning": "Courtship and song",
+   "human": "happiness",
+   "animal": "bird songs against contact calls",
+   "human_sound": [
+    "louder swings (+1.13)",
+    "quicker loudness changes (+0.85)",
+    "pitch more spread out (+0.76)",
+    "wider pitch range (+0.67)"
+   ],
+   "animal_sound": [
+    "less: harsher, noisier sound (-0.56)",
+    "less: quicker loudness changes (-0.24)",
+    "less: more rising steps (-0.23)",
+    "louder swings (+0.23)"
+   ],
+   "shared": [
+    "harsher, noisier sound (less)",
+    "louder swings"
+   ],
+   "similarity_r": 0.09,
+   "p_value": 0.212,
+   "verdict": "no clear match",
+   "human_reading_ranks_animal_call_as_more_stirred": null
+  }
+ ]
+}

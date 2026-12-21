@@ -4,6 +4,7 @@ Gather human speech from the internet or add your own recordings. Polk turns
 every word into birdsong, catalogs what was said, its tone and its emotion,
 and keeps the birdsong form each word is most often given as a dictionary.
 """
+import json
 import os
 import queue
 import shutil
@@ -17,6 +18,7 @@ from tkinter import ttk, filedialog, messagebox, simpledialog
 
 import numpy as np
 
+import polk_learning as plearn
 import polk_speech_dictionary as psd
 
 TITLE = "Polk Speech Dictionary"
@@ -50,6 +52,8 @@ class SpeechDictionaryApp(tk.Tk):
         self._fill_dictionary()
         self._fill_catalog()
         threading.Thread(target=self._load_engine, daemon=True).start()
+        self.learner = plearn.Learner(self.catalog, on_round=lambda r: self._jobs.put(("learned", r)))
+        self.learner.start()
         self.after(100, self._pump)
         self.protocol("WM_DELETE_WINDOW", self._on_close)
 
@@ -86,6 +90,7 @@ class SpeechDictionaryApp(tk.Tk):
         self._build_dictionary_tab()
         self._build_catalog_tab()
         self._build_emotion_tab()
+        self._build_learning_tab()
         self._build_credits_tab()
 
     def _build_dictionary_tab(self):
@@ -180,6 +185,7 @@ class SpeechDictionaryApp(tk.Tk):
         b2.pack(fill="x")
         ttk.Button(b2, text="Correct the words...", command=self._correct_words).pack(side="left")
         ttk.Button(b2, text="Remove sample", command=self._remove_sample).pack(side="left", padx=6)
+        ttk.Button(b2, text="Set the emotion...", command=self._set_my_emotion).pack(side="left")
         body.add(right, weight=2)
 
     # ------------------------------------------------------------ emotion from sound
@@ -224,6 +230,7 @@ class SpeechDictionaryApp(tk.Tk):
         b.pack(fill="x", pady=6)
         ttk.Button(b, text="Read emotion from a recording...", command=lambda: self._read_emotion("speech")).pack(side="left")
         ttk.Button(b, text="Read emotion from a birdsong file...", command=lambda: self._read_emotion("birdsong")).pack(side="left", padx=6)
+        ttk.Button(b, text="Human and animal", command=self._show_human_animal).pack(side="left")
         body.add(left, weight=2)
         right = ttk.Frame(body, padding=(8, 0, 0, 0))
         self.emo_text = tk.Text(right, wrap="word", relief="flat", font=("Segoe UI", 10))
@@ -273,6 +280,30 @@ class SpeechDictionaryApp(tk.Tk):
             lines.append("Animal calls that read as " + name + ": " + "; ".join(e["animal_calls_read_as_this"]) + ".")
         self._set_text(self.emo_text, "\n".join(lines))
 
+    def _show_human_animal(self):
+        """The simplified dictionary: human meanings and emotions next to animal calls made in matching situations."""
+        p = psd.bundled_path("human_animal_dictionary.json")
+        if not os.path.isfile(p):
+            self._set_text(self.emo_text, "The human and animal dictionary is missing from this copy of the program.")
+            return
+        with open(p, "r", encoding="utf-8") as f:
+            d = json.load(f)
+        lines = ["Human and animal: what the same situation sounds like", ""]
+        for e in d["entries"]:
+            lines.append(f"{e['meaning']}: human {e['human']}  /  {e['animal']}")
+            lines.append(f"  Verdict: {e['verdict']}" + (f" (likeness {e['similarity_r']:+.2f})" if e.get("similarity_r") is not None else "") + ".")
+            if e["shared"]:
+                lines.append("  Both: " + "; ".join(e["shared"]) + ".")
+            lines.append("  Person: " + "; ".join(e["human_sound"]) + ".")
+            lines.append("  Animal: " + "; ".join(e["animal_sound"]) + ".")
+            t = e.get("human_reading_ranks_animal_call_as_more_stirred")
+            if t is not None:
+                lines.append(f"  A reading learned from human voices rates the animal's call as the more stirred one {pct(t)} of the time (50% would be chance).")
+            lines.append("")
+        lines.append("Measured from " + ", ".join(f"{g}: {sum(v for k, v in c.items() if k != 'species')} recordings of {c['species']} species" for g, c in d["counts"].items()) + " on xeno-canto.")
+        lines.append(d["how"])
+        self._set_text(self.emo_text, "\n".join(lines))
+
     def _read_emotion(self, kind):
         path = filedialog.askopenfilename(
             title="Choose a birdsong file Polk made" if kind == "birdsong" else "Choose a recording of someone speaking",
@@ -285,15 +316,27 @@ class SpeechDictionaryApp(tk.Tk):
             bird_model = psd.birdsong_emotion_model()
             out = [os.path.basename(path), ""]
             if kind == "speech":
-                voice = self.emotion_model.predict(psd.emotion_features(y))
+                models, _ = plearn.learned_models()
+                vf = psd.emotion_features(y)
+                if "human_emotion" in models:
+                    p = models["human_emotion"].proba(vf)[0]
+                    voice = {lab: float(v) for lab, v in zip(models["human_emotion"].labels, p)}
+                else:
+                    voice = self.emotion_model.predict(vf)
                 track = psd.birdsong_track(y, octave_shift=3.0)
                 bird = bird_model.predict(psd.birdsong_emotion_features(psd.render_track(track))) if track else {}
                 out.append("From the voice: " + ", ".join(f"{k} {pct(v)}" for k, v in sorted(voice.items(), key=lambda kv: -kv[1])) + ".")
                 if bird:
                     out.append("From its birdsong alone: " + ", ".join(f"{k} {pct(v)}" for k, v in sorted(bird.items(), key=lambda kv: -kv[1])) + ".")
+                calm = self._calm_or_stirred(y)
+                if calm:
+                    out.append(calm)
+                if track:
+                    out.append(self._birdsong_calm(psd.render_track(track)))
             else:
                 bird = bird_model.predict(psd.birdsong_emotion_features(y))
                 out.append("From the birdsong: " + ", ".join(f"{k} {pct(v)}" for k, v in sorted(bird.items(), key=lambda kv: -kv[1])) + ".")
+                out.append(self._birdsong_calm(y))
                 out.append("This reading works best on the birdsong of a whole phrase made at Polk's usual setting of three octaves up.")
             out.append("")
             out.append("These are hints: the program is right about half the time on English voices it has not heard.")
@@ -301,6 +344,228 @@ class SpeechDictionaryApp(tk.Tk):
             return ("ok", "Read the emotion of " + os.path.basename(path) + ".")
 
         self._run("Reading the emotion...", work)
+
+    def _birdsong_calm(self, bird):
+        """Calm or stirred from a birdsong alone. It carried into Persian and Urdu better than the voice did."""
+        models, _ = plearn.learned_models()
+        m = models.get("birdsong_arousal")
+        if m is None:
+            return ""
+        p = dict(zip(m.labels, m.proba(psd.birdsong_emotion_features(bird))[0]))
+        return f"Calm or stirred, from the birdsong: stirred {pct(p.get('stirred', 0))}, calm {pct(p.get('calm', 0))}."
+
+    def _calm_or_stirred(self, y):
+        """Calm against stirred from pitch, loudness and rhythm. It is steadier across languages
+        than the six emotions, and best when the voice can be compared with its own other recordings."""
+        models, _ = plearn.learned_models()
+        m = models.get("human_arousal")
+        if m is None:
+            return ""
+        f = psd.structure_features(y)
+        mine = [s for s in self.catalog.own if s.get("speaker") == "me" and s.get("file") and os.path.isfile(s["file"])]
+        ref = []
+        for s in mine[:12]:
+            try:
+                ref.append(psd.structure_features(psd.load_audio(s["file"])))
+            except Exception:
+                continue
+        if len(ref) >= 3:
+            R = np.array(ref)
+            basis = f"compared with {len(ref)} of your own recordings"
+        else:
+            R = np.array([r["structure"] for r in self.learner.store.all("human")]) if self.learner.store.all("human") else None
+            basis = "compared with many voices; add three or more of your own recordings for a steadier reading"
+        if R is None:
+            return ""
+        z = (f - R.mean(axis=0)) / (R.std(axis=0) + 1e-6)
+        p = dict(zip(m.labels, m.proba(z)[0]))
+        return f"Calm or stirred: stirred {pct(p.get('stirred', 0))}, calm {pct(p.get('calm', 0))} ({basis})."
+
+    # ------------------------------------------------------------ learning
+
+    def _build_learning_tab(self):
+        tab = ttk.Frame(self.tabs, padding=8)
+        self.tabs.add(tab, text="Learning")
+        self.settings = plearn.load_settings()
+        self.keep_learning = tk.BooleanVar(value=bool(self.settings.get("keep_learning", True)))
+        top = ttk.Frame(tab)
+        top.pack(fill="x")
+        ttk.Checkbutton(top, text="Keep learning from new public recordings while this program is open",
+                        variable=self.keep_learning, command=self._toggle_learning).pack(side="left")
+        ttk.Button(top, text="Learn one round now", command=self._learn_now).pack(side="right")
+        row = ttk.Frame(tab)
+        row.pack(fill="x", pady=6)
+        ttk.Label(row, text="xeno-canto API key (free with a xeno-canto account; needed for animal recordings):").pack(side="left")
+        self.xc_key = tk.StringVar(value=self.settings.get("xeno_canto_key", ""))
+        ttk.Entry(row, textvariable=self.xc_key, show="*", width=36).pack(side="left", padx=6)
+        ttk.Button(row, text="Save key", command=self._save_key).pack(side="left")
+        row2 = ttk.Frame(tab)
+        row2.pack(fill="x")
+        ttk.Button(row2, text="Add my animal recording...", command=self._add_animal).pack(side="left")
+        ttk.Button(row2, text="Read animal emotion from a recording...", command=self._read_animal).pack(side="left", padx=6)
+        cols = ("time", "voices", "animals", "emotion", "voice_calm", "animal_calm", "situation")
+        self.learn_tree = ttk.Treeview(tab, columns=cols, show="headings", height=7)
+        for c, text, w in (("time", "Round", 120), ("voices", "Voices learned", 100), ("animals", "Animal calls learned", 130),
+                           ("emotion", "Six emotions (voices)", 140), ("voice_calm", "Calm or stirred (voices)", 150),
+                           ("animal_calm", "Calm or stirred (animals)", 160), ("situation", "Situation (animals)", 130)):
+            self.learn_tree.heading(c, text=text)
+            self.learn_tree.column(c, width=w, anchor="w")
+        self.learn_tree.pack(fill="x", pady=6)
+        self.learn_text = tk.Text(tab, wrap="word", relief="flat", font=("Segoe UI", 10), height=12)
+        self.learn_text.pack(fill="both", expand=True)
+        self._fill_learning_history()
+        self._set_text(self.learn_text, "\n".join([
+            "While the box above is ticked, the program fetches a few public recordings every "
+            f"{self.settings.get('minutes_between_rounds', 10)} minutes, keeps only its measurements of them, deletes the audio and "
+            "retrains its readings on this computer. Untick it to stop. Each round is scored on voices and species it did not "
+            "learn from, so the rows above show whether it is getting better. Guessing would score 17% for six emotions and "
+            "50% for calm or stirred.",
+            "",
+            "Where it learns from: English voices in CREMA-D and RAVDESS; the emotions you set on your own recordings in Catalog; "
+            "animal calls from xeno-canto (with your key), tagged as alarm, aggressive, distress, begging, contact call or song; "
+            "cats meowing while brushed, waiting for food or left alone (CatMeows); and the animal recordings you add here "
+            "with what was happening. RAVDESS and CatMeows come from zenodo.org and are fetched once each.",
+            "",
+            "Animal readings: calm or stirred (alarm, aggression, distress and begging against contact calls), and the "
+            "situation a call fits (threat, need, contact or courtship). They work best when the species has been learned.",
+        ]))
+
+    @staticmethod
+    def _p(v):
+        return pct(v) if isinstance(v, (int, float)) else ""
+
+    def _fill_learning_history(self):
+        self.learn_tree.delete(*self.learn_tree.get_children())
+        for r in reversed(plearn.history()[-50:]):
+            self.learn_tree.insert("", "end", values=(
+                r.get("time", ""), r.get("human_recordings", ""), r.get("animal_recordings", ""),
+                self._p(r.get("human_emotion_accuracy")), self._p(r.get("human_calm_vs_stirred_accuracy")),
+                self._p(r.get("animal_calm_vs_stirred_accuracy")), self._p(r.get("animal_situation_accuracy"))))
+
+    def _show_learning(self, r):
+        self._fill_learning_history()
+        if r.get("error"):
+            self.status.set(f"A learning round stopped: {r['error']}")
+        else:
+            a = r.get("added", {})
+            msg = f"Learning round done: {a.get('human', 0)} voices and {a.get('animal', 0)} animal calls added."
+            if a.get("errors"):
+                msg += " Could not reach: " + "; ".join(e.split(":")[0] for e in a["errors"]) + "."
+            self.status.set(msg)
+
+    def _toggle_learning(self):
+        self.settings = plearn.load_settings()
+        self.settings["keep_learning"] = bool(self.keep_learning.get())
+        plearn.save_settings(self.settings)
+        if self.settings["keep_learning"]:
+            self.learner.wake.set()
+            self.status.set("Learning is on.")
+        else:
+            self.status.set("Learning is off. Nothing more is fetched.")
+
+    def _save_key(self):
+        self.settings = plearn.load_settings()
+        self.settings["xeno_canto_key"] = self.xc_key.get().strip()
+        plearn.save_settings(self.settings)
+        self.status.set("Saved the xeno-canto key on this computer.")
+
+    def _learn_now(self):
+        if self.learner.busy:
+            self.status.set("A learning round is already running.")
+            return
+        threading.Thread(target=self.learner.run_round, daemon=True).start()
+        self.status.set("Learning one round...")
+
+    def _set_my_emotion(self):
+        s = self._current_sample()
+        if not s or s not in self.catalog.own:
+            messagebox.showinfo(TITLE, "Choose one of your own recordings in Catalog first.")
+            return
+        win = tk.Toplevel(self)
+        win.title("Set the emotion")
+        win.transient(self)
+        f = ttk.Frame(win, padding=12)
+        f.pack()
+        ttk.Label(f, text="Which emotion is in this recording? The program learns from your answer.").pack(anchor="w")
+        var = tk.StringVar(value=s.get("my_emotion") or s.get("emotion", "neutral"))
+        ttk.Combobox(f, textvariable=var, values=psd.EMOTIONS, state="readonly").pack(anchor="w", pady=6)
+
+        def ok():
+            s["my_emotion"] = var.get()
+            self.catalog.save()
+            win.destroy()
+            self.status.set(f"Set {s['id']} as {var.get()}. It is used in the next learning round.")
+
+        ttk.Button(f, text="Save", command=ok).pack(anchor="w")
+
+    ANIMAL_CONTEXTS = [
+        ("Danger or a predator nearby (alarm)", "alarm call"),
+        ("Fighting, chasing or threatening (aggression)", "aggressive call"),
+        ("Caught, hurt or trapped (distress)", "distress call"),
+        ("Begging, or being fed (young asking for food)", "begging call"),
+        ("Calm, keeping in touch with others (contact)", "call"),
+        ("Singing, courting or claiming territory (song)", "song"),
+    ]
+
+    def _add_animal(self):
+        path = filedialog.askopenfilename(title="Choose a recording of an animal",
+                                          filetypes=[("Audio", "*.wav *.mp3 *.flac *.ogg *.m4a"), ("All files", "*.*")])
+        if not path:
+            return
+        win = tk.Toplevel(self)
+        win.title("What was happening?")
+        win.transient(self)
+        f = ttk.Frame(win, padding=12)
+        f.pack()
+        ttk.Label(f, text="Which animal is it (species or kind, for example 'dog' or 'Turdus merula')?").pack(anchor="w")
+        sp = tk.StringVar()
+        ttk.Entry(f, textvariable=sp, width=40).pack(anchor="w", pady=4)
+        ttk.Label(f, text="What was happening when it made the sound?").pack(anchor="w")
+        ctx = tk.StringVar(value=self.ANIMAL_CONTEXTS[0][0])
+        ttk.Combobox(f, textvariable=ctx, values=[c[0] for c in self.ANIMAL_CONTEXTS], state="readonly", width=48).pack(anchor="w", pady=4)
+
+        def ok():
+            species = sp.get().strip() or "unknown animal"
+            ctype = dict(self.ANIMAL_CONTEXTS)[ctx.get()]
+            win.destroy()
+
+            def work():
+                import librosa
+                y, _ = librosa.load(path, sr=32000, mono=True, duration=60.0)
+                st = os.stat(path)
+                rec = {"id": f"mine_{os.path.basename(path)}_{int(st.st_mtime)}", "species": species, "type": ctype,
+                       "source": "my recordings", "structure": psd.structure_features(y, 32000, 60.0, 10000.0).tolist()}
+                self.learner.store.add("animal", rec)
+                self.learner.store.save()
+                return ("ok", f"Learned your {species} recording as '{ctype}'. It is used in the next learning round.")
+
+            self._run("Measuring the animal recording...", work)
+
+        ttk.Button(f, text="Add", command=ok).pack(anchor="w", pady=6)
+
+    def _read_animal(self):
+        path = filedialog.askopenfilename(title="Choose a recording of an animal",
+                                          filetypes=[("Audio", "*.wav *.mp3 *.flac *.ogg *.m4a"), ("All files", "*.*")])
+        if not path:
+            return
+        species = simpledialog.askstring(TITLE, "Which species is it? Leave empty if you don't know.", parent=self) or ""
+
+        def work():
+            import librosa
+            y, _ = librosa.load(path, sr=32000, mono=True, duration=60.0)
+            r = plearn.read_animal(y, 32000, self.learner.store, species.strip() or None, 60.0, 10000.0)
+            out = [os.path.basename(path), ""]
+            labels = {"animal_calm_vs_stirred": "Calm or stirred", "animal_situation": "Situation the call fits"}
+            for k, name in labels.items():
+                if k in r:
+                    out.append(name + ": " + ", ".join(f"{a} {pct(v)}" for a, v in sorted(r[k].items(), key=lambda kv: -kv[1])) + ".")
+            if len(out) == 2:
+                out.append("The animal readings are not trained yet. Add a xeno-canto key or your own animal recordings and let it learn.")
+            out.append("(" + r["basis"] + ")")
+            self._jobs.put(("learning_text", "\n".join(out)))
+            return ("ok", "Read the animal recording.")
+
+        self._run("Reading the animal recording...", work)
 
     def _build_credits_tab(self):
         tab = ttk.Frame(self.tabs, padding=10)
@@ -355,6 +620,10 @@ class SpeechDictionaryApp(tk.Tk):
                     self.status.set(label)
                 elif kind == "emotion_text":
                     self._set_text(self.emo_text, value)
+                elif kind == "learning_text":
+                    self._set_text(self.learn_text, value)
+                elif kind == "learned":
+                    self._show_learning(value)
                 elif kind == "done":
                     self._finish(value)
         except queue.Empty:
@@ -841,6 +1110,10 @@ class SpeechDictionaryApp(tk.Tk):
 
     def _on_close(self):
         self._stop.set()
+        try:
+            self.learner.stop()
+        except Exception:
+            pass
         self._stop_audio()
         if self._recording is not None:
             try:

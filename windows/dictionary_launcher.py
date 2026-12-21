@@ -61,6 +61,18 @@ def self_check(out_path, export_dir=None):
         result["emotion_dictionary_emotions"] = [e["emotion"] for e in ed["entries"]]
         bird_model = psd.birdsong_emotion_model()
 
+        import numpy as np
+        import polk_learning as plearn
+        models, _ = plearn.learned_models()
+        result["learned_models"] = sorted(k for k in models)
+        store = plearn.Store()
+        result["learned_measurements"] = [len(store.all("human")), len(store.all("animal"))]
+        tone = np.sin(2 * np.pi * np.cumsum(np.linspace(2000, 3500, 16000)) / 32000).astype(np.float32)
+        tone *= (np.sin(2 * np.pi * 6 * np.arange(16000) / 32000) > 0)
+        result["animal_reading"] = plearn.read_animal(tone, 32000, store, "Turdus merula")
+        with open(psd.bundled_path("human_animal_dictionary.json"), "r", encoding="utf-8") as f:
+            result["human_animal_entries"] = len(json.load(f)["entries"])
+
         rec = psd.Recognizer()
         emo = psd.EmotionModel()
         cat = psd.Catalog(path=os.path.join(tempfile.gettempdir(), "polk_check_catalog.json.gz"), include_bundled=False)
@@ -95,6 +107,11 @@ def self_check(out_path, export_dir=None):
                 gui._show_emotion()
                 gui.update()
                 result["emotion_tab_text"] = gui.emo_text.get("1.0", "end")[:200]
+                gui._show_human_animal()
+                result["human_animal_text"] = gui.emo_text.get("1.0", "end")[:200]
+                gui.tabs.select(3)
+                gui.update()
+                result["learning_tab"] = gui.tabs.tab(3, "text")
                 gui.tabs.select(0)
                 gui.dict_tree.selection_set("0")
                 gui._show_entry()

@@ -1,0 +1,424 @@
+xeno-canto recordings whose measurements are in learned_measurements.json.gz (audio not included).
+Each is credited to its recordist on its page at https://xeno-canto.org/ followed by the number.
+
+XC1187957	Turdus merula	alarm call
+XC1185775	Turdus merula	alarm call
+XC1156194	Turdus merula	alarm call
+XC1156193	Turdus merula	alarm call
+XC1142260	Turdus merula	alarm call
+XC1089302	Turdus merula	alarm call
+XC1189342	Turdus merula merula	song
+XC1189339	Turdus merula merula	song
+XC1189338	Turdus merula merula	song
+XC1189337	Turdus merula merula	song
+XC1189336	Turdus merula merula	song
+XC1189335	Turdus merula merula	song
+XC1193767	Turdus merula	call
+XC1186295	Turdus merula merula	call
+XC1184001	Turdus merula	call
+XC1175419	Turdus merula	call
+XC1175418	Turdus merula	call
+XC1163364	Turdus merula	call
+XC1192854	Erithacus rubecula	alarm call
+XC998115	Erithacus rubecula	alarm call
+XC794172	Erithacus rubecula	alarm call
+XC661755	Erithacus rubecula	alarm call
+XC590276	Erithacus rubecula	alarm call
+XC383093	Erithacus rubecula	alarm call
+XC1197570	Erithacus rubecula	song
+XC1197156	Erithacus rubecula	song
+XC1197155	Erithacus rubecula	song
+XC1197154	Erithacus rubecula	song
+XC1197153	Erithacus rubecula	song
+XC1197142	Erithacus rubecula	song
+XC1197134	Erithacus rubecula	call
+XC1196967	Erithacus rubecula	call
+XC1194152	Erithacus rubecula	call
+XC1194141	Erithacus rubecula	call
+XC1190377	Erithacus rubecula	call
+XC1186726	Erithacus rubecula	call
+XC983069	Parus major major	alarm call
+XC956913	Parus major major	alarm call
+XC956889	Parus major major	alarm call
+XC917135	Parus major	alarm call
+XC879816	Parus major	alarm call
+XC879815	Parus major	alarm call
+XC1152620	Parus major	song
+XC1152300	Parus major	song
+XC1152246	Parus major	song
+XC1141953	Parus major	song
+XC1141773	Parus major	song
+XC1137711	Parus major	song
+XC1194831	Parus major aphrodite	call
+XC1185198	Parus major major	call
+XC1184685	Parus major major	call
+XC1182374	Parus major	call
+XC1181778	Parus major major	call
+XC1163562	Parus major	call
+XC1195456	Cyanistes caeruleus	alarm call
+XC1129115	Cyanistes caeruleus	alarm call
+XC1128952	Cyanistes caeruleus	alarm call
+XC989534	Cyanistes caeruleus	alarm call
+XC864122	Cyanistes caeruleus	alarm call
+XC777303	Cyanistes caeruleus	alarm call
+XC1152628	Cyanistes caeruleus	song
+XC1152302	Cyanistes caeruleus	song
+XC1152241	Cyanistes caeruleus	song
+XC1152240	Cyanistes caeruleus	song
+XC1135121	Cyanistes caeruleus	song
+XC1103766	Cyanistes caeruleus	song
+XC1200140	Cyanistes caeruleus	call
+XC1185821	Cyanistes caeruleus caeruleus	call
+XC1104741	Cyanistes caeruleus	call
+XC1099214	Cyanistes caeruleus	call
+XC1069868	Cyanistes caeruleus	call
+XC1029271	Cyanistes caeruleus obscurus	call
+XC917613	Fringilla coelebs	alarm call
+XC917609	Fringilla coelebs	alarm call
+XC687914	Fringilla coelebs	alarm call
+XC686930	Fringilla coelebs	alarm call
+XC414323	Fringilla coelebs	alarm call
+XC410007	Fringilla coelebs	alarm call
+XC1188869	Fringilla coelebs	song
+XC1188867	Fringilla coelebs	song
+XC1179616	Fringilla coelebs	song
+XC1167182	Fringilla coelebs	song
+XC1167181	Fringilla coelebs	song
+XC1167065	Fringilla coelebs	song
+XC1194085	Fringilla coelebs coelebs	call
+XC1193077	Fringilla coelebs	call
+XC1190050	Fringilla coelebs	call
+XC1186298	Fringilla coelebs coelebs	call
+XC1181773	Fringilla coelebs coelebs	call
+XC1167219	Fringilla coelebs	call
+XC1152953	Troglodytes troglodytes	alarm call
+XC1086531	Troglodytes troglodytes	alarm call
+XC1026978	Troglodytes troglodytes	alarm call
+XC982665	Troglodytes troglodytes	alarm call
+XC840417	Troglodytes troglodytes	alarm call
+XC822513	Troglodytes troglodytes	alarm call
+XC1161483	Troglodytes troglodytes	song
+XC1156514	Troglodytes troglodytes	song
+XC1152245	Troglodytes troglodytes	song
+XC1151741	Troglodytes troglodytes	song
+XC1151575	Troglodytes troglodytes	song
+XC1151214	Troglodytes troglodytes	song
+XC1191144	Troglodytes troglodytes	call
+XC1088677	Troglodytes troglodytes	call
+XC1088676	Troglodytes troglodytes	call
+XC1075276	Troglodytes troglodytes	call
+XC1074572	Troglodytes troglodytes	call
+XC1074571	Troglodytes troglodytes	call
+XC731789	Sylvia atricapilla	alarm call
+XC545171	Sylvia atricapilla	alarm call
+XC397392	Sylvia atricapilla	alarm call
+XC170715	Sylvia atricapilla	alarm call
+XC1189679	Sylvia atricapilla	song
+XC1179170	Sylvia atricapilla	song
+XC1174359	Sylvia atricapilla	song
+XC1174358	Sylvia atricapilla	song
+XC1174356	Sylvia atricapilla	song
+XC1174350	Sylvia atricapilla	song
+XC1076041	Sylvia atricapilla	call
+XC1011676	Sylvia atricapilla	call
+XC797208	Sylvia atricapilla atricapilla	call
+XC791402	Sylvia atricapilla	call
+XC786407	Sylvia atricapilla	call
+XC649220	Sylvia atricapilla	call
+XC534832	Phylloscopus collybita	alarm call
+XC481573	Phylloscopus collybita	alarm call
+XC413143	Phylloscopus collybita	alarm call
+XC335030	Phylloscopus collybita	alarm call
+XC1195052	Phylloscopus collybita	song
+XC1195017	Phylloscopus collybita	song
+XC1194999	Phylloscopus collybita	song
+XC1188865	Phylloscopus collybita	song
+XC1186649	Phylloscopus collybita	song
+XC1163538	Phylloscopus collybita	song
+XC1198520	Phylloscopus collybita	call
+XC1194965	Phylloscopus collybita	call
+XC1184241	Phylloscopus collybita	call
+XC1173388	Phylloscopus collybita collybita	call
+XC1163262	Phylloscopus collybita	call
+XC1155140	Phylloscopus collybita	call
+XC1163376	Turdus philomelos	alarm call
+XC1149620	Turdus philomelos	alarm call
+XC794170	Turdus philomelos	alarm call
+XC747444	Turdus philomelos	alarm call
+XC671552	Turdus philomelos	alarm call
+XC647776	Turdus philomelos	alarm call
+XC1198493	Turdus philomelos	song
+XC1153794	Turdus philomelos	song
+XC1153079	Turdus philomelos	song
+XC1151540	Turdus philomelos	song
+XC1150183	Turdus philomelos	song
+XC1149793	Turdus philomelos	song
+XC666987	Turdus philomelos	call
+XC587485	Turdus philomelos	call
+XC325031	Turdus philomelos	call
+XC255239	Turdus philomelos	call
+XC1012404	Poecile atricapillus	alarm call
+XC879118	Poecile atricapillus	alarm call
+XC679897	Poecile atricapillus	alarm call
+XC1027847	Poecile atricapillus	song
+XC994313	Poecile atricapillus	song
+XC939388	Poecile atricapillus	song
+XC911663	Poecile atricapillus	song
+XC866009	Poecile atricapillus	song
+XC749980	Poecile atricapillus	song
+XC1185403	Poecile atricapillus	call
+XC1181218	Poecile atricapillus	call
+XC1095084	Poecile atricapillus	call
+XC1087463	Poecile atricapillus	call
+XC1073855	Poecile atricapillus occidentalis	call
+XC1060245	Poecile atricapillus atricapillus	call
+XC677300	Cardinalis cardinalis	alarm call
+XC204955	Cardinalis cardinalis	alarm call
+XC177125	Cardinalis cardinalis floridanus	alarm call
+XC1196275	Cardinalis cardinalis canicaudus	song
+XC1196266	Cardinalis cardinalis canicaudus	song
+XC1189632	Cardinalis cardinalis Not data	song
+XC1151504	Cardinalis cardinalis	song
+XC1149458	Cardinalis cardinalis	song
+XC1147282	Cardinalis cardinalis	song
+XC1195960	Cardinalis cardinalis	call
+XC1149457	Cardinalis cardinalis	call
+XC1092839	Cardinalis cardinalis	call
+XC1080775	Cardinalis cardinalis superbus	call
+XC1070756	Cardinalis cardinalis	call
+XC1070366	Cardinalis cardinalis	call
+XC1176223	Turdus migratorius migratorius	alarm call
+XC914374	Turdus migratorius	alarm call
+XC736763	Turdus migratorius	alarm call
+XC574471	Turdus migratorius propinquus	alarm call
+XC550889	Turdus migratorius	alarm call
+XC504196	Turdus migratorius	alarm call
+XC1185925	Turdus migratorius propinquus	song
+XC1182519	Turdus migratorius	song
+XC1139498	Turdus migratorius	song
+XC1107061	Turdus migratorius	song
+XC1100538	Turdus migratorius	song
+XC1099293	Turdus migratorius	song
+XC1185928	Turdus migratorius propinquus	call
+XC1185927	Turdus migratorius propinquus	call
+XC999642	Turdus migratorius	call
+XC892933	Turdus migratorius	call
+XC872369	Turdus migratorius	call
+XC779498	Turdus migratorius	call
+XC963135	Melospiza melodia	alarm call
+XC644849	Melospiza melodia	alarm call
+XC576143	Melospiza melodia	alarm call
+XC155237	Melospiza melodia	alarm call
+XC35903	Melospiza melodia	alarm call
+XC1197884	Melospiza melodia	song
+XC1190662	Melospiza melodia fallax	song
+XC1190620	Melospiza melodia fallax	song
+XC1190618	Melospiza melodia fallax	song
+XC1190613	Melospiza melodia fallax	song
+XC1190084	Melospiza melodia	song
+XC1190669	Melospiza melodia fallax	call
+XC1074021	Melospiza melodia morphna	call
+XC1060050	Melospiza melodia melodia	call
+XC1049227	Melospiza melodia melodia	call
+XC1049157	Melospiza melodia melodia	call
+XC1013038	Melospiza melodia	call
+XC813079	Agelaius phoeniceus	alarm call
+XC649850	Agelaius phoeniceus	alarm call
+XC636562	Agelaius phoeniceus	alarm call
+XC562737	Agelaius phoeniceus	alarm call
+XC562736	Agelaius phoeniceus	alarm call
+XC561686	Agelaius phoeniceus phoeniceus	alarm call
+XC1148215	Agelaius phoeniceus	song
+XC1136859	Agelaius phoeniceus	song
+XC1136858	Agelaius phoeniceus	song
+XC1136848	Agelaius phoeniceus	song
+XC1133698	Agelaius phoeniceus	song
+XC1133697	Agelaius phoeniceus	song
+XC1200415	Agelaius phoeniceus gubernator	call
+XC1184899	Agelaius phoeniceus	call
+XC1103915	Agelaius phoeniceus	call
+XC1063253	Agelaius phoeniceus	call
+XC1029618	Agelaius phoeniceus nelsoni	call
+XC1184021	Thryothorus ludovicianus	alarm call
+XC951783	Thryothorus ludovicianus	alarm call
+XC951782	Thryothorus ludovicianus	alarm call
+XC951781	Thryothorus ludovicianus	alarm call
+XC505822	Thryothorus ludovicianus	alarm call
+XC503061	Thryothorus ludovicianus	alarm call
+XC1093537	Thryothorus ludovicianus	song
+XC1080710	Thryothorus ludovicianus albinucha	song
+XC1004463	Thryothorus ludovicianus	song
+XC941065	Thryothorus ludovicianus	song
+XC905700	Thryothorus ludovicianus	song
+XC900263	Thryothorus ludovicianus	song
+XC1035997	Thryothorus ludovicianus	call
+XC951784	Thryothorus ludovicianus	call
+XC713786	Thryothorus ludovicianus	call
+XC682561	Thryothorus ludovicianus	call
+XC682556	Thryothorus ludovicianus ludovicianus	call
+XC668895	Thryothorus ludovicianus	call
+XC446662	Baeolophus bicolor	alarm call
+XC1093532	Baeolophus bicolor	song
+XC1027848	Baeolophus bicolor	song
+XC895984	Baeolophus bicolor	song
+XC895279	Baeolophus bicolor	song
+XC827247	Baeolophus bicolor	song
+XC827240	Baeolophus bicolor	song
+XC1138574	Baeolophus bicolor	call
+XC1010613	Baeolophus bicolor	call
+XC951797	Baeolophus bicolor	call
+XC951796	Baeolophus bicolor	call
+XC900409	Baeolophus bicolor	call
+XC879233	Baeolophus bicolor	call
+XC1084298	frogs	distress call
+XC896407	Bufo bufo	distress call
+XC893921	Aquarana clamitans	distress call
+XC890062	Epidalea calamita	distress call
+XC1173809	Pelophylax ridibundus	distress call
+XC1013670	Pelophylax 'esculentus'	distress call
+XC1008746	Leptodactylus pentadactylus	distress call
+XC980950	Hoplobatrachus tigerinus	distress call
+XC1184297	Alytes cisternasii	distress call
+XC1184295	Alytes cisternasii	distress call
+XC1084657	Rhinella horribilis	distress call
+XC961816	Anaxyrus americanus	distress call
+XC1198658	frogs	advertisement call
+XC1186182	frogs	advertisement call
+XC1152697	frogs	advertisement call
+XC1152101	frogs	advertisement call
+XC1135071	frogs	advertisement call
+XC1092350	frogs	advertisement call
+XC1092349	frogs	advertisement call
+XC1092348	frogs	advertisement call
+XC1071053	frogs	advertisement call
+XC973385	frogs	advertisement call
+XC973384	frogs	advertisement call
+XC895377	frogs	advertisement call
+XC894100	frogs	advertisement call
+XC883559	frogs	advertisement call
+XC883197	frogs	advertisement call
+XC1198660	frogs	advertisement call
+XC1198655	frogs	advertisement call
+XC1198536	frogs	advertisement call
+XC1198535	frogs	advertisement call
+XC1198532	frogs	advertisement call
+XC1138005	Turdus merula	begging call
+XC858035	Turdus merula	begging call
+XC184110	Turdus merula	begging call
+XC1178975	Turdus merula	begging call
+XC1178974	Turdus merula	begging call
+XC1024187	Turdus merula	begging call
+XC146362	Erithacus rubecula rubecula	begging call
+XC1138543	Erithacus rubecula	begging call
+XC1101595	Erithacus rubecula	begging call
+XC1100841	Erithacus rubecula	begging call
+XC1024013	Erithacus rubecula	begging call
+XC921568	Erithacus rubecula	begging call
+XC556936	Parus major	begging call
+XC380421	Parus major	begging call
+XC318768	Parus major	begging call
+XC1155342	Parus major	begging call
+XC1099343	Parus major	begging call
+XC1088599	Parus major	begging call
+XC804537	Cyanistes caeruleus	begging call
+XC738333	Cyanistes caeruleus	begging call
+XC394177	Cyanistes caeruleus	begging call
+XC1149156	Cyanistes caeruleus	begging call
+XC1103824	Cyanistes caeruleus	begging call
+XC1075001	Cyanistes caeruleus caeruleus	begging call
+XC933484	Fringilla coelebs	begging call
+XC660628	Fringilla coelebs	begging call
+XC477912	Fringilla coelebs	begging call
+XC448698	Fringilla coelebs	begging call
+XC1196283	Fringilla coelebs	begging call
+XC1086444	Fringilla coelebs	begging call
+XC816498	Troglodytes troglodytes	begging call
+XC1138960	Troglodytes troglodytes	begging call
+XC1041920	Troglodytes troglodytes	begging call
+XC1029919	Troglodytes troglodytes	begging call
+XC1024195	Troglodytes troglodytes	begging call
+XC1024051	Troglodytes troglodytes	begging call
+XC1029955	Sylvia atricapilla	begging call
+XC1024140	Sylvia atricapilla	begging call
+XC921623	Sylvia atricapilla	begging call
+XC811057	Sylvia atricapilla	begging call
+XC811056	Sylvia atricapilla	begging call
+XC808884	Sylvia atricapilla	begging call
+XC1042638	Phylloscopus collybita	begging call
+XC1024059	Phylloscopus collybita	begging call
+XC1024018	Phylloscopus collybita	begging call
+XC1024017	Phylloscopus collybita	begging call
+XC1023946	Phylloscopus collybita	begging call
+XC1002880	Phylloscopus collybita	begging call
+XC67304	Turdus philomelos	begging call
+XC562413	Turdus philomelos	begging call
+XC263547	Turdus philomelos	begging call
+XC1150091	Turdus philomelos	begging call
+XC814724	Turdus philomelos	begging call
+XC814723	Turdus philomelos	begging call
+XC618946	Cardinalis cardinalis superbus	begging call
+XC460738	Cardinalis cardinalis	begging call
+XC190562	Cardinalis cardinalis	begging call
+XC460737	Cardinalis cardinalis	begging call
+XC388589	Cardinalis cardinalis	begging call
+XC322458	Cardinalis cardinalis	begging call
+XC539769	Turdus migratorius	begging call
+XC322295	Turdus migratorius	begging call
+XC923254	Turdus migratorius	begging call
+XC323247	Turdus migratorius	begging call
+XC902324	Turdus migratorius	begging call
+XC805446	Turdus migratorius migratorius	begging call
+XC1175239	Melospiza melodia	begging call
+XC1046019	Melospiza melodia	begging call
+XC1034908	Melospiza melodia	begging call
+XC1033859	Melospiza melodia	begging call
+XC1033858	Melospiza melodia	begging call
+XC929806	Melospiza melodia	begging call
+XC611819	Agelaius phoeniceus	begging call
+XC269902	Agelaius phoeniceus	begging call
+XC255445	Agelaius phoeniceus phoeniceus	begging call
+XC210120	Agelaius phoeniceus	begging call
+XC196264	Agelaius phoeniceus	begging call
+XC572160	Thryothorus ludovicianus ludovicianus	begging call
+XC902331	Thryothorus ludovicianus	begging call
+XC902318	Thryothorus ludovicianus	begging call
+XC900805	Thryothorus ludovicianus	begging call
+XC484357	Thryothorus ludovicianus	begging call
+XC57030	Thryothorus ludovicianus ludovicianus	begging call
+XC1178496	mammals	alarm call
+XC1037245	mammals	alarm call
+XC1011022	mammals	alarm call
+XC1007876	mammals	alarm call
+XC1193363	mammals	alarm call
+XC1153171	mammals	alarm call
+XC1195374	Funambulus palmarum	alarm call
+XC1191971	Pteronura brasiliensis	alarm call
+XC1191350	Lagothrix lagothricha	alarm call
+XC1184896	Capreolus pygargus	alarm call
+XC1184894	Capreolus pygargus	alarm call
+XC1202261	mammals	call
+XC1173131	mammals	call
+XC1161631	mammals	call
+XC1148399	mammals	call
+XC1102494	mammals	call
+XC1070613	mammals	call
+XC1070348	mammals	call
+XC1036236	mammals	call
+XC999126	mammals	call
+XC996207	mammals	call
+XC903552	mammals	call
+XC903341	mammals	call
+XC798476	mammals	call
+XC766112	mammals	call
+XC765784	mammals	call
+XC765782	mammals	call
+XC558055	mammals	call
+XC1194868	mammals	call
+XC1193278	mammals	call
+XC1178168	mammals	call
+XC1157152	mammals	call
+XC1156798	mammals	call
+XC1134286	mammals	call
+XC1102500	mammals	call
+XC1074112	mammals	call
+XC1074110	mammals	call

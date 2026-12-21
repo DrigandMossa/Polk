@@ -6,6 +6,7 @@ on:
     paths:
       - "polk_speech_dictionary.py"
       - "polk_speech_dictionary_gui.py"
+      - "polk_learning.py"
       - "speech_to_birdsong_gui.py"
       - "speech_dictionary/**"
       - "windows/dictionary_launcher.py"
@@ -69,6 +70,9 @@ jobs:
           if ($r.internet_added -lt 1) { throw "Nothing was learned from the internet" }
           if ($r.emotion_dictionary_emotions.Count -ne 6) { throw "The emotion sound dictionary did not load" }
           if (-not $r.emotion_tab_text) { throw "The emotion tab is empty" }
+          if ($r.learned_models.Count -lt 5) { throw "The learned readings did not load" }
+          if (-not $r.human_animal_text) { throw "The human and animal dictionary is empty" }
+          if ($r.learning_tab -ne "Learning") { throw "The Learning tab is missing" }
           $bytes = [System.IO.File]::ReadAllBytes("dist\Polk Speech Dictionary\PolkSpeechDictionary.exe")
           $pe = [BitConverter]::ToInt32($bytes, 0x3C)
           $sub = [BitConverter]::ToUInt16($bytes, $pe + 0x5C)
