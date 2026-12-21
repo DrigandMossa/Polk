@@ -271,12 +271,13 @@ def describe(result):
             top = _top(h["language"], 1)[0]
             if h.get("language_sure"):
                 lines.append(f"Language: {names.get(top[0], top[0])} ({pc(top[1])} sure; also {line(dict(_top(h['language'], 3)[1:]), names) or 'none'}). "
-                             f"[Right {pc(sc.get('language', 0))} of the time among the {len(names)} languages it knows.]")
+                             f"[Among the {len(names)} languages it knows, right {pc(sc.get('language', 0))} of the time on new speakers recorded like its "
+                             f"training recordings.]")
             else:
                 lines.append(f"Language: not sure. Closest: {line(h['language'], names)}. It may be a language the program "
                              f"does not know yet; it knows {', '.join(names.values())}.")
             lines.append("[The language reading is a rough guess on recordings made differently from the ones it learned "
-                         f"from: {sc.get('language_other_recordings', '')}]")
+                         f"from. {sc.get('language_other_recordings', '')}]")
         if "words" in h:
             if h.get("language") and _top(h["language"], 1)[0][0] != "en" and h.get("language_sure"):
                 lines.append("Words: the program can only write out English, so the words are not shown.")
