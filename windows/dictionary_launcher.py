@@ -49,7 +49,9 @@ def polk_check(out_path):
         import soundfile as sf
         import librosa
         import speech_to_birdsong_gui as app
+        import polk_animal_sounds as pas
 
+        result["library_entries"] = list(pas.add_library_to(app))
         sr = 22050
         t = np.arange(int(sr * 1.5)) / sr
         f0 = 140 + 40 * np.sin(2 * np.pi * 1.3 * t)
@@ -64,6 +66,13 @@ def polk_check(out_path):
         result["match"] = ranked[0][0]["name"] + " (" + ranked[0][0]["species"] + ")"
         result["meaning"] = ranked[0][0]["meaning"][:120]
         result["unmapped_match"] = unmapped[0][0]["name"] + " (" + unmapped[0][0]["species"] + ")"
+        lib = [e for e in app.ANIMAL_REPERTOIRE + app.UNMAPPED_ANIMAL_REPERTOIRE if str(e["id"]).startswith("library_")]
+        if lib:
+            best = app.rank_by_spectrogram(bird, sr, lib, top=1)
+            if best:
+                result["library_match"] = best[0][0]["name"] + " (" + best[0][0]["species"] + ")"
+                result["library_match_percent"] = best[0][1]
+                result["library_credit"] = app.call_source_note(best[0][0])[:200]
         gui = app.BirdsongGUI()
         gui.update()
 
@@ -146,6 +155,15 @@ def self_check(out_path, export_dir=None):
         } for s in cat.own]
         result["check_seconds"] = round(time.time() - start, 1)
 
+        # Animal sounds from the internet (iNaturalist needs no key) go into the animal library.
+        import polk_animal_sounds as pas
+        try:
+            got = pas.gather(plearn.load_settings(), n=2, sources=("inaturalist",), store=None, library=True)
+            result["animal_sounds_added"] = got
+        except Exception as e:
+            result["animal_sounds_error"] = str(e)
+        result["animal_library"] = pas.library_summary()
+
         # The comparison window opens in its own process, as the Compare with animals button opens it.
         import subprocess
         import polk_speech_dictionary_gui as gui_cmd
@@ -180,6 +198,7 @@ def self_check(out_path, export_dir=None):
                 gui.tabs.select(3)
                 gui.update()
                 result["learning_tab"] = gui.tabs.tab(3, "text")
+                result["library_label"] = gui.library_label.get()
                 gui.tabs.select(0)
                 gui.dict_tree.selection_set("0")
                 gui._show_entry()
@@ -207,6 +226,11 @@ def main():
         try:
             import speech_to_birdsong_gui as polk
 
+            try:
+                import polk_animal_sounds as pas
+                pas.add_library_to(polk)  # the animal sounds downloaded from the internet
+            except Exception:
+                pass
             polk.BirdsongGUI().mainloop()
         except Exception as e:
             show_message(f"The comparison window could not open:\n{e}")

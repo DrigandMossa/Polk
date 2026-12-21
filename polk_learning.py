@@ -11,9 +11,13 @@ What it learns from:
 - Human voices: CREMA-D recordings (emotion as listeners heard it) and the
   emotions you set on your own recordings in the catalog.
 - Animals: xeno-canto recordings tagged by context (alarm call, aggressive
-  call, distress call, begging call, call, song). xeno-canto needs a free API
-  key from a xeno-canto account; without one, animals are not fetched. Only
-  recordings whose licence allows adaptations are used.
+  call, distress call, begging call, call, song), which needs a free API key
+  from a xeno-canto account; iNaturalist recordings (no key), labelled when
+  the observer's description says what was happening; Freesound sounds (with
+  a free Freesound key); and researchers' collections on Zenodo labelled by
+  situation and by whether the animal's state was positive or negative. Only
+  recordings whose licence allows adaptations are used. See
+  polk_animal_sounds.py.
 """
 import gzip
 import json
@@ -49,10 +53,16 @@ STIRRED_EMOTIONS = ("anger", "fear", "happy")
 DEFAULT_SETTINGS = {
     "keep_learning": True,
     "xeno_canto_key": "",
+    "freesound_key": "",
+    # Animal sounds from iNaturalist (and Freesound, with a key) in each round, kept as clips in the
+    # animal library for Compare with animals when animal_library is on.
+    "internet_animals_per_round": 4,
+    "animal_library": True,
+    "animal_library_max": 400,
     "minutes_between_rounds": 10,
     "recordings_per_round": 6,
     # Larger public collections, fetched once each from Zenodo and measured; the audio is then deleted.
-    "zenodo_pools": {"ravdess": True, "catmeows": True},
+    "zenodo_pools": {"ravdess": True},
     "zenodo_pools_done": [],
     "species": [
         "Turdus merula", "Erithacus rubecula", "Parus major", "Cyanistes caeruleus", "Fringilla coelebs",
@@ -248,7 +258,9 @@ def train_and_score(store):
         X = group_normalize(np.array([r["structure"] for r in A]), [r["species"] for r in A])
         species = sorted({r["species"] for r in A})
         for key, name in (("arousal", "animal_calm_vs_stirred"), ("situation", "animal_situation")):
-            idx = [i for i, r in enumerate(A) if CONTEXTS.get(r["type"], {}).get(key)]
+            # CatMeows situations (brushed, waiting for food, alone) do not line up with the call types
+            # and made the readings worse on unseen species, so they are left out of these two.
+            idx = [i for i, r in enumerate(A) if CONTEXTS.get(r["type"], {}).get(key) and r.get("source") != "catmeows"]
             if len(idx) < 30:
                 continue
             labels = [CONTEXTS[A[i]["type"]][key] for i in idx]
@@ -269,6 +281,27 @@ def train_and_score(store):
                 result[name + "_accuracy"] = round(balanced_accuracy(truth, preds), 3)
                 result[name + "_chance"] = round(1 / len(set(labels)), 3)
             models[name] = SoftmaxModel().fit(X[idx], labels).to_json()
+        # Positive or negative state, from calls labelled by situation (researchers' collections and yours).
+        idx = [i for i, r in enumerate(A) if r.get("valence") in ("positive", "negative")]
+        labels = [A[i]["valence"] for i in idx]
+        if len(idx) >= 30 and len(set(labels)) == 2:
+            vsp = sorted({A[i]["species"] for i in idx})
+            folds = len(vsp) if len(vsp) <= 10 else 5
+            preds, truth = [], []
+            for fold in range(folds):
+                held = {s for j, s in enumerate(vsp) if j % folds == fold}
+                tr = [k for k, i in enumerate(idx) if A[i]["species"] not in held]
+                te = [k for k, i in enumerate(idx) if A[i]["species"] in held]
+                if not te or len({labels[k] for k in tr}) < 2:
+                    continue
+                m = SoftmaxModel().fit(X[[idx[k] for k in tr]], [labels[k] for k in tr])
+                preds += m.predict(X[[idx[k] for k in te]])
+                truth += [labels[k] for k in te]
+            if truth:
+                result["animal_valence_accuracy"] = round(balanced_accuracy(truth, preds), 3)
+                result["animal_valence_chance"] = 0.5
+            models["animal_valence"] = SoftmaxModel().fit(X[idx], labels).to_json()
+            result["animal_valence_species"] = len(vsp)
     if models:
         with open(_path("learned_models.json"), "w", encoding="utf-8") as f:
             json.dump(models, f)
@@ -307,7 +340,7 @@ def read_animal(y, sr, store=None, species=None, fmin=300.0, fmax=10000.0):
         z = (f - allr.mean(axis=0)) / (allr.std(axis=0) + 1e-6) if allr is not None else f
         basis = "compared with all animals learned so far (rough)"
     out = {"basis": basis}
-    for key in ("animal_calm_vs_stirred", "animal_situation"):
+    for key in ("animal_calm_vs_stirred", "animal_situation", "animal_valence"):
         if key in models:
             p = models[key].proba(z)[0]
             out[key] = {lab: round(float(v), 3) for lab, v in zip(models[key].labels, p)}
@@ -339,8 +372,6 @@ def _secs(length):
 ZENODO_POOLS = {
     # RAVDESS: 24 actors, English, emotion in the file name (CC BY-NC-SA 4.0).
     "ravdess": {"record": "1188976", "file": "Audio_Speech_Actors_01-24.zip", "kind": "human"},
-    # CatMeows: cats meowing while brushed, waiting for food or alone in a strange place (CC BY 4.0).
-    "catmeows": {"record": "4008297", "concept": "4007940", "file": ".zip", "kind": "animal"},
 }
 RAVDESS_EMOTION = {"01": "neutral", "02": "neutral", "03": "happy", "04": "sad", "05": "anger", "06": "fear", "07": "disgust"}
 CATMEOWS_CONTEXT = {"B": "call", "F": "begging call", "I": "distress call"}  # brushing, waiting for food, isolation
@@ -498,10 +529,23 @@ def learn_round(store, settings, catalog=None, stop=None, progress=None):
                     if os.path.exists(path):
                         os.remove(path)
                 time.sleep(1.0)
+    # Animal sounds from iNaturalist (no key) and Freesound (with a key); clips go to the animal library.
+    per = int(settings.get("internet_animals_per_round", 4))
+    if per > 0 and not (stop and stop.is_set()):
+        try:
+            import polk_animal_sounds as pas
+            counts = pas.gather(settings, n=per, sources=("inaturalist", "freesound"), store=store,
+                                library=bool(settings.get("animal_library", True)), stop=stop)
+            added["animal"] += sum(counts.values())
+        except Exception as e:
+            added.setdefault("errors", []).append(f"animal sounds: {e}")
     # One larger collection per round, until each has been learned once.
     pools = settings.get("zenodo_pools") or {}
     done = set(settings.get("zenodo_pools_done") or [])
+    shipped = {r.get("source") for kind in ("human", "animal") for r in store.shipped.get(kind, [])}
     for name, on in pools.items():
+        if name in shipped:
+            continue  # already measured and shipped with the program
         if on and name in ZENODO_POOLS and name not in done and not (stop and stop.is_set()):
             try:
                 n_added = learn_zenodo_pool(store, name, stop)

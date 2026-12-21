@@ -18,6 +18,7 @@ from tkinter import ttk, filedialog, messagebox, simpledialog
 
 import numpy as np
 
+import polk_animal_sounds as pas
 import polk_learning as plearn
 import polk_speech_dictionary as psd
 
@@ -74,6 +75,7 @@ class SpeechDictionaryApp(tk.Tk):
         self.buttons = []
         for text, cmd in (
             ("Compare with animals...", self._open_compare),
+            ("Get animal sounds...", self._ask_animals),
             ("Get samples from the internet...", self._ask_internet),
             ("Add my recordings...", self._ask_files),
             ("Record my voice", self._toggle_record),
@@ -83,7 +85,7 @@ class SpeechDictionaryApp(tk.Tk):
             b = ttk.Button(top, text=text, command=cmd)
             b.pack(side="left", padx=(0, 6))
             self.buttons.append(b)
-        self.record_button = self.buttons[3]
+        self.record_button = self.buttons[4]
         self.stop_button = ttk.Button(top, text="Stop", command=self._stop_work, state="disabled")
         self.stop_button.pack(side="left", padx=(0, 6))
         ttk.Checkbutton(top, text="Include the samples that came with Polk", variable=self.include_bundled,
@@ -421,15 +423,30 @@ class SpeechDictionaryApp(tk.Tk):
         self.xc_key = tk.StringVar(value=self.settings.get("xeno_canto_key", ""))
         ttk.Entry(row, textvariable=self.xc_key, show="*", width=36).pack(side="left", padx=6)
         ttk.Button(row, text="Save key", command=self._save_key).pack(side="left")
+        rowf = ttk.Frame(tab)
+        rowf.pack(fill="x", pady=(0, 6))
+        ttk.Label(rowf, text="Freesound API key (free with a Freesound account; optional, adds Freesound animal sounds):").pack(side="left")
+        self.fs_key = tk.StringVar(value=self.settings.get("freesound_key", ""))
+        ttk.Entry(rowf, textvariable=self.fs_key, show="*", width=36).pack(side="left", padx=6)
+        ttk.Button(rowf, text="Save key", command=self._save_fs_key).pack(side="left")
+        rowl = ttk.Frame(tab)
+        rowl.pack(fill="x", pady=(0, 6))
+        self.library_label = tk.StringVar()
+        ttk.Label(rowl, textvariable=self.library_label).pack(side="left")
+        ttk.Button(rowl, text="Empty it", command=self._clear_library).pack(side="right")
+        ttk.Button(rowl, text="Open its folder", command=self._open_library).pack(side="right", padx=6)
+        ttk.Button(rowl, text="Get animal sounds...", command=self._ask_animals).pack(side="right")
+        self._show_library()
         row2 = ttk.Frame(tab)
         row2.pack(fill="x")
         ttk.Button(row2, text="Add my animal recording...", command=self._add_animal).pack(side="left")
         ttk.Button(row2, text="Read animal emotion from a recording...", command=self._read_animal).pack(side="left", padx=6)
-        cols = ("time", "voices", "animals", "emotion", "voice_calm", "animal_calm", "situation")
+        cols = ("time", "voices", "animals", "emotion", "voice_calm", "animal_calm", "situation", "valence")
         self.learn_tree = ttk.Treeview(tab, columns=cols, show="headings", height=7)
         for c, text, w in (("time", "Round", 120), ("voices", "Voices learned", 100), ("animals", "Animal calls learned", 130),
                            ("emotion", "Six emotions (voices)", 140), ("voice_calm", "Calm or stirred (voices)", 150),
-                           ("animal_calm", "Calm or stirred (animals)", 160), ("situation", "Situation (animals)", 130)):
+                           ("animal_calm", "Calm or stirred (animals)", 160), ("situation", "Situation (animals)", 130),
+                           ("valence", "Positive or negative (animals)", 180)):
             self.learn_tree.heading(c, text=text)
             self.learn_tree.column(c, width=w, anchor="w")
         self.learn_tree.pack(fill="x", pady=6)
@@ -438,18 +455,26 @@ class SpeechDictionaryApp(tk.Tk):
         self._fill_learning_history()
         self._set_text(self.learn_text, "\n".join([
             "While the box above is ticked, the program fetches a few public recordings every "
-            f"{self.settings.get('minutes_between_rounds', 10)} minutes, keeps only its measurements of them, deletes the audio and "
-            "retrains its readings on this computer. Untick it to stop. Each round is scored on voices and species it did not "
+            f"{self.settings.get('minutes_between_rounds', 10)} minutes, keeps its measurements of them, deletes the audio (apart "
+            "from the animal clips it keeps in the animal library) and retrains its readings on this computer. Untick it to stop. Each round is scored on voices and species it did not "
             "learn from, so the rows above show whether it is getting better. Guessing would score 17% for six emotions and "
             "50% for calm or stirred.",
             "",
             "Where it learns from: English voices in CREMA-D and RAVDESS; the emotions you set on your own recordings in Catalog; "
             "animal calls from xeno-canto (with your key), tagged as alarm, aggressive, distress, begging, contact call or song; "
-            "cats meowing while brushed, waiting for food or left alone (CatMeows); and the animal recordings you add here "
-            "with what was happening. RAVDESS and CatMeows come from zenodo.org and are fetched once each.",
+            "animal recordings from iNaturalist (no key needed), labelled when the observer wrote what was happening; "
+            "Freesound animal sounds (with your key); cows, goats, horses, pigs, sheep and wild boar recorded by researchers in "
+            "situations they judged positive (reunited, food coming, play) or negative (separated, frustrated, fighting); "
+            "and the animal recordings you add here with what was happening.",
             "",
-            "Animal readings: calm or stirred (alarm, aggression, distress and begging against contact calls), and the "
-            "situation a call fits (threat, need, contact or courtship). They work best when the species has been learned.",
+            "Animal sounds from the internet also go into the animal library on this computer (an 8-second clip of each, with its "
+            "credit), and Compare with animals matches your birdsong against them as well as against Polk's own animal calls. "
+            "While the box above is ticked, each round adds a few from iNaturalist (and Freesound, with your key). Get animal "
+            "sounds fetches more at once, from the sources you pick, and can fetch examples of each labelled situation from Zenodo.",
+            "",
+            "Animal readings: calm or stirred (alarm, aggression, distress and begging against contact calls), the "
+            "situation a call fits (threat, need, contact or courtship), and whether the animal's state is positive or "
+            "negative. They work best when the species has been learned.",
         ]))
 
     @staticmethod
@@ -462,7 +487,8 @@ class SpeechDictionaryApp(tk.Tk):
             self.learn_tree.insert("", "end", values=(
                 r.get("time", ""), r.get("human_recordings", ""), r.get("animal_recordings", ""),
                 self._p(r.get("human_emotion_accuracy")), self._p(r.get("human_calm_vs_stirred_accuracy")),
-                self._p(r.get("animal_calm_vs_stirred_accuracy")), self._p(r.get("animal_situation_accuracy"))))
+                self._p(r.get("animal_calm_vs_stirred_accuracy")), self._p(r.get("animal_situation_accuracy")),
+                self._p(r.get("animal_valence_accuracy"))))
 
     def _show_learning(self, r):
         self._fill_learning_history()
@@ -484,6 +510,106 @@ class SpeechDictionaryApp(tk.Tk):
             self.status.set("Learning is on.")
         else:
             self.status.set("Learning is off. Nothing more is fetched.")
+
+    def _save_fs_key(self):
+        self.settings = plearn.load_settings()
+        self.settings["freesound_key"] = self.fs_key.get().strip()
+        plearn.save_settings(self.settings)
+        self.status.set("Saved the Freesound key on this computer.")
+
+    def _show_library(self):
+        try:
+            s = pas.library_summary()
+            src = ", ".join(s["sources"]) if s["sources"] else "none yet"
+            self.library_label.set(f"Animal library: {s['recordings']} recordings of {s['species']} kinds of animal, "
+                                   f"{s['with_meaning']} with a known meaning (from {src}).")
+        except Exception as e:
+            self.library_label.set(f"Animal library: could not be read ({e}).")
+
+    def _open_library(self):
+        d = pas.library_dir()
+        try:
+            if sys.platform.startswith("win"):
+                os.startfile(d)
+            elif sys.platform == "darwin":
+                subprocess.Popen(["open", d])
+            else:
+                subprocess.Popen(["xdg-open", d])
+        except Exception:
+            messagebox.showinfo(TITLE, d)
+
+    def _clear_library(self):
+        if messagebox.askyesno(TITLE, "Delete every recording in the animal library on this computer? What the program "
+                                      "learned from them stays."):
+            pas.clear_library()
+            self._show_library()
+            self.status.set("The animal library is empty.")
+
+    def _ask_animals(self):
+        self.settings = plearn.load_settings()
+        win = tk.Toplevel(self)
+        win.title("Get animal sounds from the internet")
+        win.transient(self)
+        win.resizable(False, False)
+        f = ttk.Frame(win, padding=14)
+        f.pack(fill="both")
+        ttk.Label(f, text="Polk downloads openly licensed animal recordings, keeps an 8-second clip of each in the animal\n"
+                          "library for Compare with animals, and learns from them.").grid(row=0, column=0, columnspan=2, sticky="w")
+        has_xc = bool((self.settings.get("xeno_canto_key") or "").strip())
+        has_fs = bool((self.settings.get("freesound_key") or "").strip())
+        use = {
+            "inaturalist": tk.BooleanVar(value=True),
+            "xeno-canto": tk.BooleanVar(value=has_xc),
+            "freesound": tk.BooleanVar(value=has_fs),
+        }
+        ttk.Checkbutton(f, text="iNaturalist: recordings people made of animals they saw (no key needed)",
+                        variable=use["inaturalist"]).grid(row=1, column=0, columnspan=2, sticky="w", pady=2)
+        ttk.Checkbutton(f, text="xeno-canto: birds, frogs, insects and mammals by call type" + ("" if has_xc else " (add your key in Learning)"),
+                        variable=use["xeno-canto"], state="normal" if has_xc else "disabled").grid(row=2, column=0, columnspan=2, sticky="w", pady=2)
+        ttk.Checkbutton(f, text="Freesound: animal sounds tagged by who recorded them" + ("" if has_fs else " (add your key in Learning)"),
+                        variable=use["freesound"], state="normal" if has_fs else "disabled").grid(row=3, column=0, columnspan=2, sticky="w", pady=2)
+        zen = {k: tk.BooleanVar(value=False) for k in pas.ZENODO_SETS}
+        names = {"ungulates": "Cows, goats, horses, pigs, sheep and wild boar in positive and negative situations",
+                 "pigs": "Pigs in 17 situations, positive and negative",
+                 "cats": "Cats brushed, waiting for food or alone"}
+        ttk.Label(f, text="Examples of each situation from researchers' collections on Zenodo (downloaded once, then deleted):").grid(
+            row=4, column=0, columnspan=2, sticky="w", pady=(8, 2))
+        for r, k in enumerate(pas.ZENODO_SETS, start=5):
+            ttk.Checkbutton(f, text=f"{names[k]} ({pas.ZENODO_SETS[k]['size_mb']} MB download)", variable=zen[k]).grid(
+                row=r, column=0, columnspan=2, sticky="w", pady=1)
+        ttk.Label(f, text="How many recordings:").grid(row=9, column=0, sticky="w", pady=(8, 2))
+        n = tk.IntVar(value=30)
+        ttk.Spinbox(f, from_=1, to=200, textvariable=n, width=6).grid(row=9, column=1, sticky="w", pady=(8, 2))
+        ttk.Label(f, text="Animal (blank for any; a name like 'dog' or 'Parus major'):").grid(row=10, column=0, sticky="w")
+        taxon = tk.StringVar()
+        ttk.Entry(f, textvariable=taxon, width=30).grid(row=10, column=1, sticky="w")
+
+        def go():
+            chosen = [k for k, v in use.items() if v.get()]
+            zchosen = [k for k, v in zen.items() if v.get()]
+            try:
+                count = max(1, int(n.get()))
+            except Exception:
+                count = 30
+            win.destroy()
+            if chosen or zchosen:
+                self._gather_animals(chosen, zchosen, count, taxon.get().strip() or None)
+
+        ttk.Button(f, text="Start", command=go).grid(row=11, column=0, sticky="w", pady=(10, 0))
+        ttk.Button(f, text="Cancel", command=win.destroy).grid(row=11, column=1, sticky="e", pady=(10, 0))
+
+    def _gather_animals(self, sources, zenodo, n, taxon):
+        def work():
+            counts = pas.gather(plearn.load_settings(), n=n, sources=sources, taxon=taxon, zenodo=zenodo,
+                                store=self.learner.store, library=True, stop=self._stop,
+                                progress=self._progress("Animal sound"))
+            self._jobs.put(("library", None))
+            if not counts:
+                return ("ok", "No new animal recordings were found. Try another animal or source.")
+            got = ", ".join(f"{v} from {k}" for k, v in counts.items())
+            return ("ok", f"Added animal recordings: {got}. Compare with animals now matches against them too.")
+
+        self._run("Getting animal sounds from the internet...", work)
 
     def _save_key(self):
         self.settings = plearn.load_settings()
@@ -577,7 +703,8 @@ class SpeechDictionaryApp(tk.Tk):
             y, _ = librosa.load(path, sr=32000, mono=True, duration=60.0)
             r = plearn.read_animal(y, 32000, self.learner.store, species.strip() or None, 60.0, 10000.0)
             out = [os.path.basename(path), ""]
-            labels = {"animal_calm_vs_stirred": "Calm or stirred", "animal_situation": "Situation the call fits"}
+            labels = {"animal_calm_vs_stirred": "Calm or stirred", "animal_situation": "Situation the call fits",
+                      "animal_valence": "Positive or negative state"}
             for k, name in labels.items():
                 if k in r:
                     out.append(name + ": " + ", ".join(f"{a} {pct(v)}" for a, v in sorted(r[k].items(), key=lambda kv: -kv[1])) + ".")
@@ -601,6 +728,19 @@ class SpeechDictionaryApp(tk.Tk):
         for key, s in psd.SOURCES.items():
             lines += [f"{s['name']}: {s['what']}.", f"Licence: {s['licence']}.", f"Credit: {s['credit']}.", ""]
         lines += [
+            "Where the animal sounds come from",
+            "",
+            "xeno-canto (https://xeno-canto.org): recordings by many recordists, each under its own Creative Commons licence; "
+            "fetched with your API key.",
+            "iNaturalist (https://www.inaturalist.org): sounds attached to observations, each under its own Creative Commons "
+            "licence or CC0, credited to its observer.",
+            "Freesound (https://freesound.org): sounds under CC0, CC BY or CC BY-NC, credited to their uploaders; fetched with your API key.",
+            "Zenodo collections (CC BY 4.0): Lefèvre, Sypherd and Briefer, emotional valence across ungulate vocalizations "
+            "(record 14636641); Briefer et al., the Soundwel Database of labelled pig vocalizations (record 8252482); "
+            "Ludovico et al., CatMeows (record 4008297).",
+            "Every clip in the animal library keeps its credit, licence and link, shown in Compare with animals. The library is "
+            "in the animal_library folder below.",
+            "",
             "Your own recordings stay on this computer. Polk keeps what it learned from them in its folder:",
             psd.user_data_dir(),
             "",
@@ -646,6 +786,9 @@ class SpeechDictionaryApp(tk.Tk):
                     self._set_text(self.learn_text, value)
                 elif kind == "learned":
                     self._show_learning(value)
+                    self._show_library()
+                elif kind == "library":
+                    self._show_library()
                 elif kind == "done":
                     self._finish(value)
         except queue.Empty:

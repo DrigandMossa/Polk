@@ -6,8 +6,8 @@
 - `birdsong_emotion_model.json`: the emotion model for birdsong, trained on Polk's birdsong of the same CREMA-D recordings.
 - `emotion_sound_dictionary.json`: what each emotion sounds like in the voice and in the birdsong, and how well each is told apart.
 
-- `learned_measurements.json.gz`: measurements of the CREMA-D voices and of 421 xeno-canto animal recordings (listed in `animal_sources.txt`), which the Learning tab builds on. No audio.
-- `learned_models.json`: the trained readings (six emotions and calm or stirred for voices, calm or stirred for birdsong, calm or stirred and situation for animals) and their scores.
+- `learned_measurements.json.gz`: measurements of the CREMA-D and RAVDESS voices, of 421 xeno-canto animal recordings (listed in `animal_sources.txt`) and of 10,068 farm animal calls from two Zenodo collections, which the Learning tab builds on. No audio.
+- `learned_models.json`: the trained readings (six emotions and calm or stirred for voices, calm or stirred for birdsong, calm or stirred, situation and positive or negative for animals) and their scores.
 - `human_animal_dictionary.json`: the simplified dictionary that sets human emotions beside animal calls.
 
 The speech files are made by the scripts in `tools/`.
@@ -19,3 +19,10 @@ Cao H, Cooper DG, Keutmann MK, Gur RC, Nenkova A, Verma R. CREMA-D: Crowd-source
 
 The parts that come from AudioMNIST are used under its MIT License (Copyright (c) 2018 soerenab):
 Becker S, Vielhaben J, Ackermann M, Mueller KR, Lapuschkin S, Samek W. AudioMNIST: Exploring Explainable Artificial Intelligence for audio analysis on a simple benchmark. Journal of the Franklin Institute, 2023. doi:10.1016/j.jfranklin.2023.11.038
+
+The parts of `learned_measurements.json.gz` that come from RAVDESS are shared under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/), as RAVDESS is:
+Livingstone SR, Russo FA. The Ryerson Audio-Visual Database of Emotional Speech and Song (RAVDESS). PLoS ONE, 2018;13(5):e0196391. Zenodo record 1188976.
+
+The parts that come from the two animal collections are used under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/):
+Lefèvre RA, Sypherd CC-R, Mandel-Briefer ÉF. Machine Learning Algorithms Can Predict Emotional Valence Across Ungulate Vocalizations. Zenodo record 14636641.
+Briefer EF, Sypherd CC-R, Leliveld LMC, Padilla de la Torre M, Read ER, Guérin C, Deiss V, Monestier C, et al. The Soundwel Database: a labeled pig vocalization repository. Zenodo record 8252482.

@@ -8,7 +8,7 @@ datas = [
     (os.path.join(root, "speech_dictionary"), "speech_dictionary"),
     (os.path.join(root, "animal_sounds"), "animal_sounds"),
 ]
-binaries, hiddenimports = [], ["speech_to_birdsong_gui", "polk_speech_dictionary", "polk_speech_dictionary_gui", "polk_learning"]
+binaries, hiddenimports = [], ["speech_to_birdsong_gui", "polk_speech_dictionary", "polk_speech_dictionary_gui", "polk_learning", "polk_animal_sounds"]
 for pkg in ("librosa", "soundfile", "_soundfile_data", "sounddevice", "_sounddevice_data", "pocketsphinx"):
     try:
         d, b, h = collect_all(pkg)
