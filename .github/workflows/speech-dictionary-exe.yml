@@ -84,6 +84,7 @@ jobs:
           if (-not $r.identify.person) { throw "Identify did not run on a person's recording" }
           if (-not $r.identify.animal) { throw "Identify did not run on an animal recording" }
           if ($r.identify_tab -ne "Identify") { throw "The Identify tab is missing" }
+          if (-not $r.identify.language_ok) { throw ("The language model did not run: " + $r.identify.language_error) }
           $bytes = [System.IO.File]::ReadAllBytes("dist\Polk Speech Dictionary\PolkSpeechDictionary.exe")
           $pe = [BitConverter]::ToInt32($bytes, 0x3C)
           $sub = [BitConverter]::ToUInt16($bytes, $pe + 0x5C)

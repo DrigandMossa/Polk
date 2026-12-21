@@ -1,7 +1,9 @@
 Recordings measured to train identify_models.json. The recordings are not included; only the trained models are.
 
-Speech (which language, person or animal):
-- FLEURS (google/fleurs on Hugging Face), CC BY 4.0: Conneau A, Ma M, Khanuja S, Zhang Y, Axelrod V, Dalmia S, Riesa J, Rivera C, Bapna A. FLEURS: Few-shot Learning Evaluation of Universal Representations of Speech, 2022. The dev and test recordings of 24 languages (en_us, es_419, fr_fr, de_de, pt_br, it_it, ru_ru, ar_eg, hi_in, cmn_hans_cn, ja_jp, ko_kr, vi_vn, fa_ir, ur_pk, tr_tr, bn_in, te_in, yo_ng, sw_ke, pl_pl, nl_nl, uk_ua, fil_ph) train the language reading.
+Language reading: SpeechBrain's VoxLingua107 ECAPA-TDNN model (Apache 2.0), trained by SpeechBrain on VoxLingua107 (Valk and Alumae, IEEE SLT 2021).
+
+Speech (person or animal; measuring the language reading):
+- FLEURS (google/fleurs on Hugging Face), CC BY 4.0: Conneau A, Ma M, Khanuja S, Zhang Y, Axelrod V, Dalmia S, Riesa J, Rivera C, Bapna A. FLEURS: Few-shot Learning Evaluation of Universal Representations of Speech, 2022. Test recordings of 24 languages (en_us, es_419, fr_fr, de_de, pt_br, it_it, ru_ru, ar_eg, hi_in, cmn_hans_cn, ja_jp, ko_kr, vi_vn, fa_ir, ur_pk, tr_tr, bn_in, te_in, yo_ng, sw_ke, pl_pl, nl_nl, uk_ua, fil_ph) measure the language reading.
 - OpenSLR SLR83, Crowdsourced high-quality UK and Ireland English dialect speech (Irish English male, Midlands English female), CC BY-SA 4.0, Demirsahin, Kjartansson, Gutkin and Rivera.
 - OpenSLR SLR61, Crowdsourced high-quality Argentinian Spanish speech (male), CC BY-SA 4.0, Guevara-Rukoz, Demirsahin, He, Chu, Sarin, Pipatsrisawat, Gutkin, Butryna and Kjartansson.
 - OpenSLR SLR37 Bengali (India), SLR66 Telugu (female) and SLR86 Yoruba (male), Google crowdsourced speech, CC BY-SA 4.0 (Kjartansson, Gutkin and others; van Niekerk, Gutkin and others).

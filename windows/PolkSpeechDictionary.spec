@@ -9,7 +9,7 @@ datas = [
     (os.path.join(root, "animal_sounds"), "animal_sounds"),
 ]
 binaries, hiddenimports = [], ["speech_to_birdsong_gui", "polk_speech_dictionary", "polk_speech_dictionary_gui", "polk_learning", "polk_animal_sounds", "polk_identify"]
-for pkg in ("librosa", "soundfile", "_soundfile_data", "sounddevice", "_sounddevice_data", "pocketsphinx"):
+for pkg in ("librosa", "soundfile", "_soundfile_data", "sounddevice", "_sounddevice_data", "pocketsphinx", "onnxruntime"):
     try:
         d, b, h = collect_all(pkg)
     except Exception:

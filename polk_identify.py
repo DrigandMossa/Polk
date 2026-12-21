@@ -3,9 +3,9 @@
 Given a recording, the program works out on its own:
 
 1. Whether it is a person or an animal.
-2. For a person: which language it sounds like, the words (English only, with
-   PocketSphinx), the emotion (six emotions) and whether the voice sounds calm or
-   stirred.
+2. For a person: which of 107 languages it is (the VoxLingua107 language model),
+   the words (English only, with PocketSphinx), the emotion (six emotions) and
+   whether the voice sounds calm or stirred.
 3. For an animal: which kind of animal it sounds like (bird, mammal, frog or
    toad, insect), the closest known animal calls and their meanings, the
    situation the call fits, whether it sounds calm or stirred, and whether the
@@ -154,6 +154,49 @@ class LanguageModel:
         return dict(zip(self.model.labels, p.tolist()))
 
 
+class VoxLinguaModel:
+    """Which language a voice is in, read by the VoxLingua107 model (SpeechBrain's ECAPA-TDNN
+    language model, trained on YouTube speech in 107 languages; Apache 2.0). The model runs with
+    ONNX Runtime from speech_dictionary/voxlingua107_int8.onnx, and its sound measurements
+    (60 log mel bands, 25 ms windows every 10 ms) are computed here with numpy."""
+
+    def __init__(self, folder, unsure_below=0.5):
+        import onnxruntime as ort
+        opts = ort.SessionOptions()
+        opts.intra_op_num_threads = max(1, min(4, (os.cpu_count() or 2)))
+        self.session = ort.InferenceSession(os.path.join(folder, "voxlingua107_int8.onnx"), opts,
+                                            providers=["CPUExecutionProvider"])
+        self.mel = np.load(os.path.join(folder, "voxlingua107_fbank.npy"))
+        with open(os.path.join(folder, "voxlingua107_languages.json"), "r", encoding="utf-8") as f:
+            d = json.load(f)
+        self.codes, self.names = d["codes"], d["names"]
+        self.languages = self.codes
+        self.unsure_below = unsure_below
+
+    def features(self, y16):
+        y = np.asarray(y16, dtype=np.float32)
+        x = np.pad(y, (200, 200))
+        n = 1 + len(y) // 160
+        w = (0.54 - 0.46 * np.cos(2 * np.pi * np.arange(400) / 400)).astype(np.float32)
+        frames = x[np.arange(400)[None, :] + 160 * np.arange(n)[:, None]] * w
+        power = np.abs(np.fft.rfft(frames, n=400, axis=1)) ** 2
+        db = 10 * np.log10(np.maximum(power @ self.mel, 1e-10))
+        db = np.maximum(db, db.max() - 80.0)
+        return (db - db.mean(axis=0, keepdims=True)).astype(np.float32)
+
+    def proba(self, y, sr=SR):
+        import librosa
+        y = np.asarray(y, dtype=np.float32)[: int(MAX_SECONDS * sr)]
+        if sr != 16000:
+            y = librosa.resample(y, orig_sr=sr, target_sr=16000)
+        if len(y) < 16000:
+            return {}
+        lp = self.session.run(None, {"feats": self.features(y)[None]})[0][0]
+        p = np.exp(lp - lp.max())
+        p /= p.sum()
+        return dict(zip(self.codes, p.tolist()))
+
+
 _MODELS = {}
 
 
@@ -166,7 +209,11 @@ def models():
         _MODELS["d"] = d
         _MODELS["kind"] = plearn.SoftmaxModel.from_json(d["human_or_animal"])
         _MODELS["group"] = plearn.SoftmaxModel.from_json(d["animal_kind"])
-        _MODELS["language"] = LanguageModel(d["language"])
+        if d.get("language_model") == "voxlingua107":
+            _MODELS["language"] = VoxLinguaModel(os.path.dirname(psd.bundled_path("identify_models.json")),
+                                                 float(d.get("language_unsure_below", 0.5)))
+        else:
+            _MODELS["language"] = LanguageModel(d["language"])
     return _MODELS
 
 
@@ -271,15 +318,14 @@ def describe(result):
             top = _top(h["language"], 1)[0]
             if h.get("language_sure"):
                 lines.append(f"Language: {names.get(top[0], top[0])} ({pc(top[1])} sure; also {line(dict(_top(h['language'], 3)[1:]), names) or 'none'}). "
-                             f"[Among the {len(names)} languages it knows, right {pc(sc.get('language', 0))} of the time on new speakers recorded like its "
-                             f"training recordings.]")
+                             f"[{sc.get('language_note', '')}]")
             else:
                 lines.append(f"Language: not sure. Closest: {line(h['language'], names)}. It may be a language the program "
-                             f"does not know yet; it knows {', '.join(names.values())}.")
-            lines.append("[The language reading is a rough guess on recordings made differently from the ones it learned "
-                         f"from. {sc.get('language_other_recordings', '')}]")
+                             f"does not know; it knows {len(names)} languages.")
+            if sc.get("language_other_recordings"):
+                lines.append(f"[{sc['language_other_recordings']}]")
         if "words" in h:
-            if h.get("language") and _top(h["language"], 1)[0][0] != "en" and h.get("language_sure"):
+            if h.get("language") and not _top(h["language"], 1)[0][0].startswith("en"):
                 lines.append("Words: the program can only write out English, so the words are not shown.")
             else:
                 lines.append(f"Words (English): \"{h['words'] or '(none heard)'}\". "

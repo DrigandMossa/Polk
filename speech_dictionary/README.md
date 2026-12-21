@@ -9,7 +9,8 @@
 - `learned_measurements.json.gz`: measurements of the CREMA-D and RAVDESS voices, of 421 xeno-canto animal recordings (listed in `animal_sources.txt`) and of 10,068 farm animal calls from two Zenodo collections, which the Learning tab builds on. No audio.
 - `learned_models.json`: the trained readings (six emotions and calm or stirred for voices, calm or stirred for birdsong, calm or stirred, situation and positive or negative for animals) and their scores.
 - `human_animal_dictionary.json`: the simplified dictionary that sets human emotions beside animal calls.
-- `identify_models.json`: the Identify models (person or animal, kind of animal, language) and their scores on recordings they never learned from. `identify_sources.txt` lists what they were trained on.
+- `identify_models.json`: the Identify models (person or animal, kind of animal) and the scores of every Identify reading on recordings it never learned from. `identify_sources.txt` lists what they were trained and measured on.
+- `voxlingua107_int8.onnx`, `voxlingua107_fbank.npy` and `voxlingua107_languages.json`: the VoxLingua107 language model (SpeechBrain, Apache 2.0), converted to ONNX with 8-bit weights, its sound-measurement filters and its 107 languages.
 
 The speech files are made by the scripts in `tools/`.
 
@@ -28,4 +29,4 @@ The parts that come from the two animal collections are used under [CC BY 4.0](h
 Lefèvre RA, Sypherd CC-R, Mandel-Briefer ÉF. Machine Learning Algorithms Can Predict Emotional Valence Across Ungulate Vocalizations. Zenodo record 14636641.
 Briefer EF, Sypherd CC-R, Leliveld LMC, Padilla de la Torre M, Read ER, Guérin C, Deiss V, Monestier C, et al. The Soundwel Database: a labeled pig vocalization repository. Zenodo record 8252482.
 
-The language model in `identify_models.json` was trained on FLEURS ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)) and on OpenSLR speech shared under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) (SLR37, SLR61, SLR66, SLR83, SLR86) and [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (SLR108, MediaSpeech), and it is shared under CC BY-SA 4.0. The person-or-animal and kind-of-animal models were also trained on iNaturalist sounds under the licences listed in `identify_sources.txt`, some of them non-commercial (CC BY-NC); the models are shared for non-commercial use with those credits.
+The language reading is SpeechBrain's VoxLingua107 model, shared under the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0) (Copyright SpeechBrain contributors); it was converted to ONNX and its weights stored as 8-bit numbers, which changed none of its answers on 60 test recordings. FLEURS (CC BY 4.0) and the OpenSLR collections were used to measure it. The person-or-animal and kind-of-animal models were also trained on iNaturalist sounds under the licences listed in `identify_sources.txt`, some of them non-commercial (CC BY-NC); the models are shared for non-commercial use with those credits.

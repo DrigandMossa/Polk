@@ -168,6 +168,17 @@ def self_check(out_path, export_dir=None):
         import polk_identify as pid
         result["identify"] = {}
         try:
+            lm = pid.models()["language"]
+            import numpy as _np
+            t = _np.arange(16000 * 3) / 16000.0
+            test_voice = (0.3 * _np.sin(2 * _np.pi * (140 + 30 * _np.sin(2 * _np.pi * 2 * t)) * t)).astype(_np.float32)
+            lp = lm.proba(test_voice, 16000)
+            result["identify"]["language_ok"] = bool(lp) and len(lp) == 107
+            result["identify"]["language_count"] = len(lp)
+        except Exception as e:
+            result["identify"]["language_ok"] = False
+            result["identify"]["language_error"] = str(e)
+        try:
             person = next((s["file"] for s in cat.own if s.get("file") and os.path.isfile(s["file"])), None)
             if person:
                 r = pid.identify(psd.load_audio(person), psd.SR, recognizer=rec, store=store)
