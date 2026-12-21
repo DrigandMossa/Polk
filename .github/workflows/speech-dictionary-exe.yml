@@ -8,6 +8,7 @@ on:
       - "polk_speech_dictionary_gui.py"
       - "polk_learning.py"
       - "polk_animal_sounds.py"
+      - "polk_identify.py"
       - "speech_to_birdsong_gui.py"
       - "speech_dictionary/**"
       - "windows/dictionary_launcher.py"
@@ -79,6 +80,10 @@ jobs:
           if ($r.animal_library.recordings -lt 1) { throw "No animal sounds were fetched from the internet" }
           if (-not $r.compare_window.library_match) { throw "The comparison window did not use the downloaded animal sounds" }
           if (-not ($r.learned_models -contains "animal_valence")) { throw "The positive or negative animal reading is missing" }
+          if ($r.identify.error) { throw ("Identify failed: " + $r.identify.error) }
+          if (-not $r.identify.person) { throw "Identify did not run on a person's recording" }
+          if (-not $r.identify.animal) { throw "Identify did not run on an animal recording" }
+          if ($r.identify_tab -ne "Identify") { throw "The Identify tab is missing" }
           $bytes = [System.IO.File]::ReadAllBytes("dist\Polk Speech Dictionary\PolkSpeechDictionary.exe")
           $pe = [BitConverter]::ToInt32($bytes, 0x3C)
           $sub = [BitConverter]::ToUInt16($bytes, $pe + 0x5C)

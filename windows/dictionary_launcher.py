@@ -164,6 +164,29 @@ def self_check(out_path, export_dir=None):
             result["animal_sounds_error"] = str(e)
         result["animal_library"] = pas.library_summary()
 
+        # Identify: a person (a recording gathered above) and an animal (a clip in the animal library).
+        import polk_identify as pid
+        result["identify"] = {}
+        try:
+            person = next((s["file"] for s in cat.own if s.get("file") and os.path.isfile(s["file"])), None)
+            if person:
+                r = pid.identify(psd.load_audio(person), psd.SR, recognizer=rec, store=store)
+                result["identify"]["person"] = {"human_or_animal": r["human_or_animal"], "language": r.get("human", {}).get("language"),
+                                                "words": r.get("human", {}).get("words"), "emotion": r.get("human", {}).get("emotion")}
+                result["identify"]["person_text"] = pid.describe(r)[:600]
+            lib = pas.load_library()
+            if lib:
+                import librosa
+                y, _ = librosa.load(os.path.join(pas.library_dir(), lib[0]["file"]), sr=psd.SR, mono=True)
+                r = pid.identify(y, psd.SR, store=store)
+                result["identify"]["animal"] = {"species": lib[0]["species"], "human_or_animal": r["human_or_animal"],
+                                                "kind": r.get("animal", {}).get("kind"),
+                                                "positive_or_negative": r.get("animal", {}).get("positive_or_negative")}
+                result["identify"]["animal_text"] = pid.describe(r)[:600]
+        except Exception:
+            import traceback
+            result["identify"]["error"] = traceback.format_exc()[-800:]
+
         # The comparison window opens in its own process, as the Compare with animals button opens it.
         import subprocess
         import polk_speech_dictionary_gui as gui_cmd
@@ -199,6 +222,8 @@ def self_check(out_path, export_dir=None):
                 gui.update()
                 result["learning_tab"] = gui.tabs.tab(3, "text")
                 result["library_label"] = gui.library_label.get()
+                result["identify_tab"] = gui.tabs.tab(gui.identify_tab, "text")
+                result["identify_intro"] = gui.identify_text.get("1.0", "end")[:300]
                 gui.tabs.select(0)
                 gui.dict_tree.selection_set("0")
                 gui._show_entry()

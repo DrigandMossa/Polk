@@ -9,6 +9,7 @@
 - `learned_measurements.json.gz`: measurements of the CREMA-D and RAVDESS voices, of 421 xeno-canto animal recordings (listed in `animal_sources.txt`) and of 10,068 farm animal calls from two Zenodo collections, which the Learning tab builds on. No audio.
 - `learned_models.json`: the trained readings (six emotions and calm or stirred for voices, calm or stirred for birdsong, calm or stirred, situation and positive or negative for animals) and their scores.
 - `human_animal_dictionary.json`: the simplified dictionary that sets human emotions beside animal calls.
+- `identify_models.json`: the Identify models (person or animal, kind of animal, language) and their scores on recordings they never learned from. `identify_sources.txt` lists what they were trained on.
 
 The speech files are made by the scripts in `tools/`.
 
@@ -26,3 +27,5 @@ Livingstone SR, Russo FA. The Ryerson Audio-Visual Database of Emotional Speech 
 The parts that come from the two animal collections are used under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/):
 Lefèvre RA, Sypherd CC-R, Mandel-Briefer ÉF. Machine Learning Algorithms Can Predict Emotional Valence Across Ungulate Vocalizations. Zenodo record 14636641.
 Briefer EF, Sypherd CC-R, Leliveld LMC, Padilla de la Torre M, Read ER, Guérin C, Deiss V, Monestier C, et al. The Soundwel Database: a labeled pig vocalization repository. Zenodo record 8252482.
+
+The language model in `identify_models.json` was trained on OpenSLR speech shared under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) (SLR37, SLR61, SLR66, SLR83, SLR86) and [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (SLR108, MediaSpeech), and it is shared under CC BY-SA 4.0. The person-or-animal and kind-of-animal models were also trained on iNaturalist sounds under the licences listed in `identify_sources.txt`, some of them non-commercial (CC BY-NC); the models are shared for non-commercial use with those credits.

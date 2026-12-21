@@ -110,6 +110,19 @@ The Learning tab has a switch, on until you turn it off, that lets the program k
 
 It learns from English voices in CREMA-D, the emotions you set on your own recordings in Catalog (Set the emotion), xeno-canto animal recordings tagged by context, iNaturalist animal recordings, Freesound animal sounds, and animal recordings you add yourself with what was happening (danger nearby, fighting, caught or hurt, begging, calm contact, singing or courting). xeno-canto and Freesound each need a free API key from an account there, typed into the Learning tab; the keys are kept only on your computer. Only recordings whose licence allows adaptations are used. Read animal emotion from a recording gives an animal's calm or stirred reading, the situation its call fits and whether its state sounds positive or negative.
 
+### Identify
+
+Identify a sound (at the top of the window) and the Identify tab take any recording, from a file or the microphone, and work out on their own whether it is a person or an animal. For a person they give the language it sounds like, the words (English only), the emotion and whether the voice sounds calm or stirred. For an animal they give the kind of animal, the closest known animal call and its meaning, the situation the call fits, calm or stirred, and whether the animal's state sounds positive or negative. Every part shows how sure the program is, and how often that part was right on recordings it never learned from:
+
+- **Person or animal:** right 98% of the time on speakers and species it never learned from (4,600 recordings of people in 8 languages and 2,412 animal recordings). Persian and Urdu speakers, from collections and languages it never learned from, were named people 94% of the time. Whole collections it never heard ranged from 85% to 100%, apart from single spoken digits (53%), which are too short.
+- **Language:** English, Spanish, French, Arabic, Turkish, Bengali, Telugu or Yoruba, from the pattern of speech sounds that PocketSphinx's English phone recognizer hears. On new speakers from the same collections it is right 82% of the time (guessing would be 13%); when it is at least 60% sure, which happens 68% of the time, it is right 90% of the time, and it says it is not sure for 66% of Persian and Urdu recordings. It is a rough guess on recordings made differently from the ones it learned from: English from a collection it never heard was named English 31% of the time, and broadcast Spanish learned only from studio Spanish 11% of the time, because each language it knows comes from one or two collections.
+- **Words:** PocketSphinx's English model gets about 48% of words right on clear English sentences. Other languages are not written out.
+- **Emotion in a voice:** six emotions right 50% of the time (guessing 17%); calm or stirred 78%.
+- **Kind of animal:** bird, mammal, frog or toad, or insect, right 68% of the time on species it never learned from (guessing 25%): mammals 82%, birds 74%, insects 66%, frogs and toads 52%.
+- **Animal readings:** situation 44% (guessing 25%), calm or stirred 55% and positive or negative 62% (guessing 50%), on species they never learned from.
+
+The identification models were trained on openly licensed recordings listed in `speech_dictionary/identify_sources.txt`; only the trained models are in this repository. `polk_identify.py` holds the identification step.
+
 ### Animal sounds from the internet
 
 The program fetches openly licensed animal recordings itself, keeps an 8-second clip of each in an animal library on your computer with its credit, licence and link, and learns from its measurements. Compare with animals matches your birdsong against every clip in the library, and shows each match's meaning when the recording has one.
@@ -219,7 +232,7 @@ The other recordings below are not included in this repository. Their spectrogra
 
 - `speech_to_birdsong_gui.py`: the program.
 - `animal_sounds/`: the bundled recordings.
-- `polk_speech_dictionary.py`, `polk_speech_dictionary_gui.py`, `polk_learning.py` and `polk_animal_sounds.py` (animal sounds from the internet): Polk Speech Dictionary. `requirements-speech-dictionary.txt` lists what it needs.
+- `polk_speech_dictionary.py`, `polk_speech_dictionary_gui.py`, `polk_learning.py`, `polk_animal_sounds.py` (animal sounds from the internet) and `polk_identify.py` (Identify): Polk Speech Dictionary. `requirements-speech-dictionary.txt` lists what it needs.
 - `speech_dictionary/`: its dictionary, catalog, emotion models and emotion sound dictionary; the scripts in `tools/` build them.
 - `windows/dictionary_launcher.py`, `windows/PolkSpeechDictionary.spec` and `.github/workflows/speech-dictionary-exe.yml`: how PolkSpeechDictionary.exe is built and checked.
 - `windows/launcher.py` and `windows/Polk.spec`: how Polk.exe is built.

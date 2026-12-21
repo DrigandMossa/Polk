@@ -19,6 +19,7 @@ from tkinter import ttk, filedialog, messagebox, simpledialog
 import numpy as np
 
 import polk_animal_sounds as pas
+import polk_identify as pid
 import polk_learning as plearn
 import polk_speech_dictionary as psd
 
@@ -74,6 +75,7 @@ class SpeechDictionaryApp(tk.Tk):
         top.pack(fill="x")
         self.buttons = []
         for text, cmd in (
+            ("Identify a sound...", self._identify_file),
             ("Compare with animals...", self._open_compare),
             ("Get animal sounds...", self._ask_animals),
             ("Get samples from the internet...", self._ask_internet),
@@ -85,7 +87,7 @@ class SpeechDictionaryApp(tk.Tk):
             b = ttk.Button(top, text=text, command=cmd)
             b.pack(side="left", padx=(0, 6))
             self.buttons.append(b)
-        self.record_button = self.buttons[4]
+        self.record_button = next(b for b in self.buttons if b.cget("text") == "Record my voice")
         self.stop_button = ttk.Button(top, text="Stop", command=self._stop_work, state="disabled")
         self.stop_button.pack(side="left", padx=(0, 6))
         ttk.Checkbutton(top, text="Include the samples that came with Polk", variable=self.include_bundled,
@@ -103,6 +105,7 @@ class SpeechDictionaryApp(tk.Tk):
         self._build_catalog_tab()
         self._build_emotion_tab()
         self._build_learning_tab()
+        self._build_identify_tab()
         self._build_credits_tab()
 
     def _build_dictionary_tab(self):
@@ -392,6 +395,101 @@ class SpeechDictionaryApp(tk.Tk):
         z = (f - R.mean(axis=0)) / (R.std(axis=0) + 1e-6)
         p = dict(zip(m.labels, m.proba(z)[0]))
         return f"Calm or stirred: stirred {pct(p.get('stirred', 0))}, calm {pct(p.get('calm', 0))} ({basis})."
+
+    # ------------------------------------------------------------ identify
+
+    def _build_identify_tab(self):
+        tab = ttk.Frame(self.tabs, padding=8)
+        self.tabs.add(tab, text="Identify")
+        self.identify_tab = tab
+        top = ttk.Frame(tab)
+        top.pack(fill="x")
+        ttk.Button(top, text="Identify a sound file...", command=self._identify_file).pack(side="left")
+        self.identify_record_button = ttk.Button(top, text="Record and identify", command=self._identify_record)
+        self.identify_record_button.pack(side="left", padx=6)
+        ttk.Label(top, text="Animal species, if you know it (optional):").pack(side="left", padx=(12, 4))
+        self.identify_species = tk.StringVar()
+        ttk.Entry(top, textvariable=self.identify_species, width=24).pack(side="left")
+        self.identify_text = tk.Text(tab, wrap="word", relief="flat", font=("Segoe UI", 11))
+        self.identify_text.pack(fill="both", expand=True, pady=(8, 0))
+        self._identify_recording = None
+        try:
+            sc = pid.scores()
+            intro = [
+                "Load or record any sound, a person speaking or an animal calling. The program works out which it is, then gives "
+                "its meaning and emotional context, with how sure it is for each part.",
+                "",
+                "For a person: the language it sounds like, the words (English only), the emotion and whether the voice sounds "
+                "calm or stirred. For an animal: the kind of animal, the closest known calls and their meanings, the situation "
+                "the call fits, calm or stirred, and whether the animal's state sounds positive or negative.",
+                "",
+                "How often each part was right on recordings the program never learned from: person or animal "
+                f"{pct(sc.get('human_or_animal', 0))}; language {pct(sc.get('language', 0))} among "
+                f"{len(pid.models()['language'].languages)} languages; kind of animal {pct(sc.get('animal_kind', 0))}; "
+                f"emotion in a voice {pct(sc.get('voice_emotion', 0))}; animal state positive or negative "
+                f"{pct(sc.get('animal_positive_or_negative', 0))}.",
+            ]
+        except Exception as e:
+            intro = [f"The identification models could not be loaded: {e}"]
+        self._set_text(self.identify_text, "\n".join(intro))
+
+    def _identify(self, y, sr, name):
+        species = self.identify_species.get().strip() or None
+
+        def work():
+            calls = None
+            try:
+                import speech_to_birdsong_gui as polk
+                mapped, _ = pas.library_repertoire()
+                calls = list(polk.ANIMAL_REPERTOIRE) + mapped
+            except Exception:
+                calls = None
+            r = pid.identify(y, sr, recognizer=self.recognizer, store=self.learner.store, species=species, polk_calls=calls)
+            self.last_identification = r
+            self._jobs.put(("identify_text", name + "\n\n" + pid.describe(r)))
+            who = "a person" if "human" in r else "an animal"
+            return ("ok", f"Identified {name}: it sounds like {who}.")
+
+        self.tabs.select(self.identify_tab)
+        self._run("Identifying the sound...", work)
+
+    def _identify_file(self):
+        path = filedialog.askopenfilename(title="Choose a sound to identify",
+                                          filetypes=[("Audio", "*.wav *.mp3 *.flac *.ogg *.m4a"), ("All files", "*.*")])
+        if not path:
+            return
+        try:
+            import librosa
+            y, sr = librosa.load(path, sr=psd.SR, mono=True, duration=pid.MAX_SECONDS)
+        except Exception as e:
+            messagebox.showerror(TITLE, f"Could not read that file:\n{e}")
+            return
+        self._identify(y, sr, os.path.basename(path))
+
+    def _identify_record(self):
+        if self._identify_recording is None:
+            try:
+                import sounddevice as sd
+                chunks = []
+                stream = sd.InputStream(samplerate=psd.SR, channels=1, dtype="float32",
+                                        callback=lambda data, frames, t, status: chunks.append(data.copy()))
+                stream.start()
+                self._identify_recording = (stream, chunks)
+                self.identify_record_button.configure(text="Stop and identify")
+                self.status.set("Recording... press Stop and identify when the sound is done.")
+            except Exception as e:
+                messagebox.showerror(TITLE, f"Could not open the microphone:\n{e}")
+            return
+        stream, chunks = self._identify_recording
+        self._identify_recording = None
+        self.identify_record_button.configure(text="Record and identify")
+        try:
+            stream.stop()
+            stream.close()
+        except Exception:
+            pass
+        if chunks:
+            self._identify(np.concatenate(chunks)[:, 0], psd.SR, time.strftime("Recording at %H:%M:%S"))
 
     def _open_compare(self):
         """Opens Polk's comparison window: record or load a voice, turn it into birdsong and see
@@ -784,6 +882,8 @@ class SpeechDictionaryApp(tk.Tk):
                     self._set_text(self.emo_text, value)
                 elif kind == "learning_text":
                     self._set_text(self.learn_text, value)
+                elif kind == "identify_text":
+                    self._set_text(self.identify_text, value)
                 elif kind == "learned":
                     self._show_learning(value)
                     self._show_library()
