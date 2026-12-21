@@ -39,6 +39,57 @@ def show_message(text):
         print(text)
 
 
+def polk_check(out_path):
+    """The comparison window (Polk's own speech-to-birdsong window): convert a test voice,
+    match it against the animal calls, show the result in the window, then close."""
+    result = {}
+    try:
+        import tempfile
+        import numpy as np
+        import soundfile as sf
+        import librosa
+        import speech_to_birdsong_gui as app
+
+        sr = 22050
+        t = np.arange(int(sr * 1.5)) / sr
+        f0 = 140 + 40 * np.sin(2 * np.pi * 1.3 * t)
+        phase = 2 * np.pi * np.cumsum(f0) / sr
+        voice = (0.4 * sum(np.sin(k * phase) / k for k in range(1, 8)) * np.clip(np.sin(2 * np.pi * 3.0 * t), 0, None)).astype(np.float32)
+        in_wav = os.path.join(tempfile.gettempdir(), "polk_compare_check.wav")
+        sf.write(in_wav, voice, sr)
+        y, _ = librosa.load(in_wav, sr=sr, mono=True)
+        bird = app.synthesize_birdsong(y, sr)
+        ranked = app.rank_by_spectrogram(bird, sr, app.ANIMAL_REPERTOIRE)
+        unmapped = app.rank_by_spectrogram(bird, sr, app.UNMAPPED_ANIMAL_REPERTOIRE)
+        result["match"] = ranked[0][0]["name"] + " (" + ranked[0][0]["species"] + ")"
+        result["meaning"] = ranked[0][0]["meaning"][:120]
+        result["unmapped_match"] = unmapped[0][0]["name"] + " (" + unmapped[0][0]["species"] + ")"
+        gui = app.BirdsongGUI()
+        gui.update()
+
+        def finish():
+            try:
+                gui.orig_audio, gui.bird_audio = y, bird
+                gui.matched_audio = app.reference_audio(ranked[0][0], sr)
+                gui.matched_segment = ranked[0][2]
+                gui.unmapped_audio = app.reference_audio(unmapped[0][0], sr)
+                gui._on_success(in_wav, len(bird) / sr, app.analyze_audio_features(bird, sr), ranked, unmapped)
+                gui.update()
+                result["window_title"] = gui.title()
+                result["window_shown"] = bool(gui.winfo_viewable())
+            except Exception as e:
+                result["window_error"] = str(e)
+            gui.after(4000, gui._on_close)
+
+        gui.after(1000, finish)
+        gui.mainloop()
+    except Exception:
+        import traceback
+        result["error"] = traceback.format_exc()
+    with open(out_path, "w", encoding="utf-8") as f:
+        json.dump(result, f)
+
+
 def self_check(out_path, export_dir=None):
     result = {}
     try:
@@ -95,6 +146,23 @@ def self_check(out_path, export_dir=None):
         } for s in cat.own]
         result["check_seconds"] = round(time.time() - start, 1)
 
+        # The comparison window opens in its own process, as the Compare with animals button opens it.
+        import subprocess
+        import polk_speech_dictionary_gui as gui_cmd
+        cmp_out = os.path.join(tempfile.gettempdir(), "polk_compare_check.json")
+        if os.path.exists(cmp_out):
+            os.remove(cmp_out)
+        proc = subprocess.Popen(gui_cmd.compare_window_command(["--polk-check", cmp_out]))
+        try:
+            proc.wait(timeout=240)
+        except Exception:
+            proc.kill()
+        if os.path.isfile(cmp_out):
+            with open(cmp_out, "r", encoding="utf-8") as f:
+                result["compare_window"] = json.load(f)
+        else:
+            result["compare_window"] = {"error": "no result"}
+
         import polk_speech_dictionary_gui as gui_mod
 
         gui = gui_mod.SpeechDictionaryApp()
@@ -135,6 +203,17 @@ def self_check(out_path, export_dir=None):
 
 def main():
     _prepare_environment()
+    if len(sys.argv) >= 2 and sys.argv[1] == "--polk":
+        try:
+            import speech_to_birdsong_gui as polk
+
+            polk.BirdsongGUI().mainloop()
+        except Exception as e:
+            show_message(f"The comparison window could not open:\n{e}")
+        return
+    if len(sys.argv) >= 3 and sys.argv[1] == "--polk-check":
+        polk_check(sys.argv[2])
+        return
     if len(sys.argv) >= 3 and sys.argv[1] == "--self-check":
         self_check(sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else None)
         return

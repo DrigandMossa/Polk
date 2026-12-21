@@ -25,6 +25,15 @@ TITLE = "Polk Speech Dictionary"
 EMOTION_WORDS = {"anger": "angry", "disgust": "disgusted", "fear": "afraid", "happy": "happy", "neutral": "neutral", "sad": "sad"}
 
 
+def compare_window_command(extra=None):
+    """How to open Polk's comparison window (speech to birdsong, matched against animal calls) in its own process."""
+    extra = list(extra or ["--polk"])
+    if getattr(sys, "frozen", False):
+        return [sys.executable] + extra
+    launcher = os.path.join(os.path.dirname(os.path.abspath(__file__)), "windows", "dictionary_launcher.py")
+    return [sys.executable, launcher] + extra
+
+
 def pct(x):
     return f"{round(100 * x)}%"
 
@@ -64,6 +73,7 @@ class SpeechDictionaryApp(tk.Tk):
         top.pack(fill="x")
         self.buttons = []
         for text, cmd in (
+            ("Compare with animals...", self._open_compare),
             ("Get samples from the internet...", self._ask_internet),
             ("Add my recordings...", self._ask_files),
             ("Record my voice", self._toggle_record),
@@ -73,7 +83,7 @@ class SpeechDictionaryApp(tk.Tk):
             b = ttk.Button(top, text=text, command=cmd)
             b.pack(side="left", padx=(0, 6))
             self.buttons.append(b)
-        self.record_button = self.buttons[2]
+        self.record_button = self.buttons[3]
         self.stop_button = ttk.Button(top, text="Stop", command=self._stop_work, state="disabled")
         self.stop_button.pack(side="left", padx=(0, 6))
         ttk.Checkbutton(top, text="Include the samples that came with Polk", variable=self.include_bundled,
@@ -380,6 +390,18 @@ class SpeechDictionaryApp(tk.Tk):
         z = (f - R.mean(axis=0)) / (R.std(axis=0) + 1e-6)
         p = dict(zip(m.labels, m.proba(z)[0]))
         return f"Calm or stirred: stirred {pct(p.get('stirred', 0))}, calm {pct(p.get('calm', 0))} ({basis})."
+
+    def _open_compare(self):
+        """Opens Polk's comparison window: record or load a voice, turn it into birdsong and see
+        the animal calls it matches most closely, side by side with their meanings."""
+        try:
+            kwargs = {}
+            if sys.platform.startswith("win"):
+                kwargs["creationflags"] = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+            subprocess.Popen(compare_window_command(), **kwargs)
+            self.status.set("Opening the comparison window...")
+        except Exception as e:
+            messagebox.showerror(TITLE, f"Could not open the comparison window:\n{e}")
 
     # ------------------------------------------------------------ learning
 

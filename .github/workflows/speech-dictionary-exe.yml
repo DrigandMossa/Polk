@@ -73,6 +73,8 @@ jobs:
           if ($r.learned_models.Count -lt 5) { throw "The learned readings did not load" }
           if (-not $r.human_animal_text) { throw "The human and animal dictionary is empty" }
           if ($r.learning_tab -ne "Learning") { throw "The Learning tab is missing" }
+          if (-not $r.compare_window.window_shown) { throw "The animal comparison window did not open" }
+          if (-not $r.compare_window.match) { throw "The animal comparison found no match" }
           $bytes = [System.IO.File]::ReadAllBytes("dist\Polk Speech Dictionary\PolkSpeechDictionary.exe")
           $pe = [BitConverter]::ToInt32($bytes, 0x3C)
           $sub = [BitConverter]::ToUInt16($bytes, $pe + 0x5C)
