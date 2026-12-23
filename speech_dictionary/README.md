@@ -6,7 +6,7 @@
 - `birdsong_emotion_model.json`: the emotion model for birdsong, trained on Polk's birdsong of the same CREMA-D recordings.
 - `emotion_sound_dictionary.json`: what each emotion sounds like in the voice and in the birdsong, and how well each is told apart.
 
-- `learned_measurements.json.gz`: measurements of the CREMA-D and RAVDESS voices, of 421 xeno-canto animal recordings and 600 iNaturalist animal recordings (both listed in `animal_sources.txt`) and of 10,068 farm animal calls from two Zenodo collections, which the Learning tab builds on. No audio.
+- `learned_measurements.json.gz`: measurements of the CREMA-D and RAVDESS voices, of 421 xeno-canto animal recordings and 631 iNaturalist animal recordings (both listed in `animal_sources.txt`) and of 10,068 farm animal calls from two Zenodo collections, which the Learning tab builds on. No audio.
 - `learned_models.json`: the trained readings (six emotions and calm or stirred for voices, calm or stirred for birdsong, calm or stirred, situation and positive or negative for animals) and their scores.
 - `human_animal_dictionary.json`: the simplified dictionary that sets human emotions beside animal calls.
 - `identify_models.json`: the Identify models (person or animal, kind of animal) and the scores of every Identify reading on recordings it never learned from. `identify_sources.txt` lists what they were trained and measured on.
