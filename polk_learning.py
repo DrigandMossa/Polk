@@ -255,21 +255,35 @@ def train_and_score(store):
     result["animal_recordings"] = len(A)
     result["animal_species"] = len({r["species"] for r in A})
     if len(A) >= 30:
-        X = group_normalize(np.array([r["structure"] for r in A]), [r["species"] for r in A])
+        S = np.array([r["structure"] for r in A])
         species = sorted({r["species"] for r in A})
+        sp_all = [r["species"] for r in A]
+
+        def normalized(leave_out=()):
+            """Every call compared with the other calls of its species, leaving out the sources a reading
+            does not use, so those sources cannot shift that reading."""
+            keep = [i for i, r in enumerate(A) if r.get("source") not in leave_out]
+            Xn = np.zeros_like(S)
+            Xn[keep] = group_normalize(S[keep], [sp_all[i] for i in keep])
+            return Xn
         for key, name in (("arousal", "animal_calm_vs_stirred"), ("situation", "animal_situation")):
             # CatMeows situations (brushed, waiting for food, alone) do not line up with the call types
             # and made the readings worse on unseen species, so they are left out of these two.
-            idx = [i for i, r in enumerate(A) if CONTEXTS.get(r["type"], {}).get(key) and r.get("source") != "catmeows"]
+            # iNaturalist calls are labelled from their observers' own notes: they make the calm-or-stirred
+            # reading better on unseen species but the situation reading worse, so they train calm or stirred only.
+            idx = [i for i, r in enumerate(A) if CONTEXTS.get(r["type"], {}).get(key) and r.get("source") != "catmeows"
+                   and not (key == "situation" and r.get("source") == "inaturalist")]
             if len(idx) < 30:
                 continue
             labels = [CONTEXTS[A[i]["type"]][key] for i in idx]
             if len(set(labels)) < 2:
                 continue
+            X = normalized(("inaturalist",) if key == "situation" else ())
             # Score on whole species held out, a fifth at a time, so no species is both learned and tested.
             preds, truth = [], []
             for fold in range(5):
-                held = {s for j, s in enumerate(species) if j % 5 == fold}
+                # Folds by a stable hash of the species name, so species with no label here do not move them.
+                held = {s for s in species if zlib.crc32(str(s).encode()) % 5 == fold}
                 tr = [k for k, i in enumerate(idx) if A[i]["species"] not in held]
                 te = [k for k, i in enumerate(idx) if A[i]["species"] in held]
                 if not te or len({labels[k] for k in tr}) < 2:
@@ -285,6 +299,7 @@ def train_and_score(store):
         idx = [i for i, r in enumerate(A) if r.get("valence") in ("positive", "negative")]
         labels = [A[i]["valence"] for i in idx]
         if len(idx) >= 30 and len(set(labels)) == 2:
+            X = normalized(("inaturalist",))
             vsp = sorted({A[i]["species"] for i in idx})
             folds = len(vsp) if len(vsp) <= 10 else 5
             preds, truth = [], []
