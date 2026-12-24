@@ -780,7 +780,8 @@ class SpeechDictionaryApp(tk.Tk):
                 y, _ = librosa.load(path, sr=32000, mono=True, duration=60.0)
                 st = os.stat(path)
                 rec = {"id": f"mine_{os.path.basename(path)}_{int(st.st_mtime)}", "species": species, "type": ctype,
-                       "source": "my recordings", "structure": psd.structure_features(y, 32000, 60.0, 10000.0).tolist()}
+                       "source": "my recordings", "structure": psd.structure_features(y, 32000, 60.0, 10000.0).tolist(),
+                       "general": plearn.general_features(y, 32000)}
                 self.learner.store.add("animal", rec)
                 self.learner.store.save()
                 return ("ok", f"Learned your {species} recording as '{ctype}'. It is used in the next learning round.")

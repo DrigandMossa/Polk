@@ -161,6 +161,13 @@ def balanced_accuracy(y_true, y_pred):
     return float(np.mean(recalls)) if recalls else 0.0
 
 
+def general_features(y, sr):
+    """The fuller set of 87 sound measurements (the ones Identify uses). The situation reading
+    learns from these; calm or stirred and positive or negative learn from the 14 structure ones."""
+    import polk_identify
+    return [round(float(v), 4) for v in polk_identify.general_features(y, sr)]
+
+
 def group_normalize(X, groups):
     """Each voice or species compared with itself: every measurement minus that group's
     average, divided by its spread. Groups with one recording keep the overall scale."""
@@ -259,12 +266,18 @@ def train_and_score(store):
         species = sorted({r["species"] for r in A})
         sp_all = [r["species"] for r in A]
 
-        def normalized(leave_out=()):
+        has_general = [bool(r.get("general")) for r in A]
+        width = next((len(r["general"]) for r in A if r.get("general")), 1)
+        G = np.array([r["general"] if r.get("general") and len(r["general"]) == width else [0.0] * width for r in A])
+        has_general = [h and len(r["general"]) == width for h, r in zip(has_general, A)]
+
+        def normalized(leave_out=(), general=False):
             """Every call compared with the other calls of its species, leaving out the sources a reading
             does not use, so those sources cannot shift that reading."""
-            keep = [i for i, r in enumerate(A) if r.get("source") not in leave_out]
-            Xn = np.zeros_like(S)
-            Xn[keep] = group_normalize(S[keep], [sp_all[i] for i in keep])
+            keep = [i for i, r in enumerate(A) if r.get("source") not in leave_out and (has_general[i] or not general)]
+            F = G if general else S
+            Xn = np.zeros_like(F)
+            Xn[keep] = group_normalize(F[keep], [sp_all[i] for i in keep])
             return Xn
         for key, name in (("arousal", "animal_calm_vs_stirred"), ("situation", "animal_situation")):
             # CatMeows situations (brushed, waiting for food, alone) do not line up with the call types
@@ -273,12 +286,17 @@ def train_and_score(store):
             # reading better on unseen species but the situation reading worse, so they train calm or stirred only.
             idx = [i for i, r in enumerate(A) if CONTEXTS.get(r["type"], {}).get(key) and r.get("source") != "catmeows"
                    and not (key == "situation" and r.get("source") == "inaturalist")]
+            # The situation reading learns from the fuller 87 measurements, which tell situations apart
+            # better on unseen species; calm or stirred does better with the 14.
+            general = key == "situation" and sum(has_general[i] for i in idx) >= 30
+            if general:
+                idx = [i for i in idx if has_general[i]]
             if len(idx) < 30:
                 continue
             labels = [CONTEXTS[A[i]["type"]][key] for i in idx]
             if len(set(labels)) < 2:
                 continue
-            X = normalized(("inaturalist",) if key == "situation" else ())
+            X = normalized(("inaturalist",) if key == "situation" else (), general)
             # Score on whole species held out, a fifth at a time, so no species is both learned and tested.
             preds, truth = [], []
             for fold in range(5):
@@ -344,19 +362,29 @@ def read_animal(y, sr, store=None, species=None, fmin=300.0, fmax=10000.0):
     birdsong-free measurements. Comparing with other recordings of the same species
     makes it much more reliable; without them the reading is rough."""
     models, _ = learned_models()
-    f = psd.structure_features(y, sr, fmin, fmax)
-    ref = [r["structure"] for r in (store.all("animal") if store else []) if species and r["species"] == species]
-    if len(ref) >= 3:
-        R = np.array(ref)
-        z = (f - R.mean(axis=0)) / (R.std(axis=0) + 1e-6)
-        basis = f"compared with {len(ref)} recordings of {species}"
-    else:
-        allr = np.array([r["structure"] for r in store.all("animal")]) if store and store.all("animal") else None
-        z = (f - allr.mean(axis=0)) / (allr.std(axis=0) + 1e-6) if allr is not None else f
-        basis = "compared with all animals learned so far (rough)"
+    animals = store.all("animal") if store else []
+
+    def compared(field, f):
+        ref = [r[field] for r in animals if r.get(field) and species and r["species"] == species]
+        if len(ref) >= 3:
+            R = np.array(ref)
+            return (f - R.mean(axis=0)) / (R.std(axis=0) + 1e-6), f"compared with {len(ref)} recordings of {species}"
+        allr = [r[field] for r in animals if r.get(field)]
+        if allr:
+            R = np.array(allr)
+            return (f - R.mean(axis=0)) / (R.std(axis=0) + 1e-6), "compared with all animals learned so far (rough)"
+        return f, "compared with all animals learned so far (rough)"
+    z, basis = compared("structure", psd.structure_features(y, sr, fmin, fmax))
+    zg = None
     out = {"basis": basis}
     for key in ("animal_calm_vs_stirred", "animal_situation", "animal_valence"):
         if key in models:
+            if len(models[key].mean) != len(z):
+                if zg is None:
+                    zg, _ = compared("general", np.array(general_features(y, sr)))
+                p = models[key].proba(zg)[0]
+                out[key] = {lab: round(float(v), 3) for lab, v in zip(models[key].labels, p)}
+                continue
             p = models[key].proba(z)[0]
             out[key] = {lab: round(float(v), 3) for lab, v in zip(models[key].labels, p)}
     return out
@@ -536,7 +564,8 @@ def learn_round(store, settings, catalog=None, stop=None, progress=None):
                     y, _ = librosa.load(path, sr=32000, mono=True, duration=30.0)
                     store.add("animal", {"id": r["id"], "species": f"{r.get('gen', '')} {r.get('sp', '')}".strip() or sp,
                                          "type": ctype, "lic": r.get("lic"), "rec": r.get("rec"),
-                                         "structure": psd.structure_features(y, 32000, 300.0, 10000.0).tolist()})
+                                         "structure": psd.structure_features(y, 32000, 300.0, 10000.0).tolist(),
+                                         "general": general_features(y, 32000)})
                     added["animal"] += 1
                 except Exception:
                     continue

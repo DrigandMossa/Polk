@@ -567,6 +567,11 @@ def gather(settings, n=20, sources=("inaturalist", "xeno-canto", "freesound"), t
                    "type": meta.get("context") or "unlabelled", "source": meta["source"].lower(),
                    "lic": meta.get("licence"), "rec": meta.get("credit"),
                    "structure": psd.structure_features(y, SR, 60.0, 10000.0).tolist()}
+            try:
+                import polk_learning
+                rec["general"] = polk_learning.general_features(y, SR)
+            except Exception:
+                pass
             if meta.get("valence"):
                 rec["valence"] = meta["valence"]
             store.add("animal", rec)
