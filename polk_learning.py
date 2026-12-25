@@ -100,7 +100,7 @@ class SoftmaxModel:
     def __init__(self, labels=None, mean=None, scale=None, coef=None, intercept=None):
         self.labels, self.mean, self.scale, self.coef, self.intercept = labels, mean, scale, coef, intercept
 
-    def fit(self, X, y, l2=1.0, steps=600, lr=0.1, balanced=True):
+    def fit(self, X, y, l2=1.0, steps=600, lr=0.1, balanced=True, groups=None, group_cap=None):
         X = np.asarray(X, dtype=float)
         self.labels = sorted(set(y))
         k = len(self.labels)
@@ -112,9 +112,14 @@ class SoftmaxModel:
         Y = np.zeros((n, k))
         Y[np.arange(n), yi] = 1
         w = np.ones(n)
+        if groups is not None and group_cap:
+            # Each group (species) counts as at most group_cap recordings, so one well-recorded
+            # species cannot drown out the rest.
+            _, inv, cnt = np.unique(np.asarray(groups, dtype=str), return_inverse=True, return_counts=True)
+            w = np.minimum(1.0, group_cap / cnt)[inv]
         if balanced:
-            counts = np.bincount(yi, minlength=k).astype(float)
-            w = (n / (k * np.maximum(counts, 1)))[yi]
+            totals = np.array([w[yi == c].sum() for c in range(k)])
+            w = w * (w.sum() / (k * np.maximum(totals, 1e-9)))[yi]
         W = np.zeros((k, d))
         b = np.zeros(k)
         mW, vW, mb, vb = np.zeros_like(W), np.zeros_like(W), np.zeros_like(b), np.zeros_like(b)
@@ -297,6 +302,10 @@ def train_and_score(store):
             if len(set(labels)) < 2:
                 continue
             X = normalized(("inaturalist",) if key == "situation" else (), general)
+
+            def weigh(rows):
+                # The situation reading counts each species as at most 10 calls.
+                return {"groups": [A[i]["species"] for i in rows], "group_cap": 10} if key == "situation" else {}
             # Score on whole species held out, a fifth at a time, so no species is both learned and tested.
             preds, truth = [], []
             for fold in range(5):
@@ -306,13 +315,13 @@ def train_and_score(store):
                 te = [k for k, i in enumerate(idx) if A[i]["species"] in held]
                 if not te or len({labels[k] for k in tr}) < 2:
                     continue
-                m = SoftmaxModel().fit(X[[idx[k] for k in tr]], [labels[k] for k in tr])
+                m = SoftmaxModel().fit(X[[idx[k] for k in tr]], [labels[k] for k in tr], **weigh([idx[k] for k in tr]))
                 preds += m.predict(X[[idx[k] for k in te]])
                 truth += [labels[k] for k in te]
             if truth:
                 result[name + "_accuracy"] = round(balanced_accuracy(truth, preds), 3)
                 result[name + "_chance"] = round(1 / len(set(labels)), 3)
-            models[name] = SoftmaxModel().fit(X[idx], labels).to_json()
+            models[name] = SoftmaxModel().fit(X[idx], labels, **weigh(idx)).to_json()
         # Positive or negative state, from calls labelled by situation (researchers' collections and yours).
         idx = [i for i, r in enumerate(A) if r.get("valence") in ("positive", "negative")]
         labels = [A[i]["valence"] for i in idx]
