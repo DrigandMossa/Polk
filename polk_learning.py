@@ -173,6 +173,15 @@ def balanced_accuracy(y_true, y_pred):
     return float(np.mean(recalls)) if recalls else 0.0
 
 
+def voice_emotion_features(y, sr, model):
+    """The measurements the six-emotion voice reading learned from: the 54 voice ones, with the
+    fuller 87 after them when the reading was trained on both."""
+    vf = np.asarray(psd.emotion_features(y))
+    if len(model.mean) == len(vf):
+        return vf
+    return np.concatenate([vf, general_features(y, sr)])
+
+
 def voice_arousal_features(y, sr, model):
     """The measurements the voice calm-or-stirred reading learned from (the 14 structure ones or
     the fuller 87), and the name they are kept under in the learned recordings."""
@@ -278,8 +287,16 @@ def train_and_score(store):
     result = {"time": time.strftime("%Y-%m-%d %H:%M"), "human_recordings": 0, "animal_recordings": 0}
     models = {}
     H = [r for r in store.all("human") if r.get("emotion") in psd.EMOTIONS]
+    # The six emotions learn from the 54 voice measurements together with the fuller 87,
+    # when nearly every voice recording has both.
+    gw = next((len(r["general"]) for r in H if r.get("general")), 0)
+    if gw and sum(len(r.get("general") or []) == gw for r in H) >= 0.9 * len(H):
+        H = [r for r in H if len(r.get("general") or []) == gw]
+        both = True
+    else:
+        both = False
     if len(H) >= 60:
-        X = np.array([r["voice"] for r in H])
+        X = np.array([r["voice"] + r["general"] if both else r["voice"] for r in H])
         y = [r["emotion"] for r in H]
         g = [r["speaker"] for r in H]
         test = np.array([zlib.crc32(str(s).encode()) % 5 == 0 for s in g])

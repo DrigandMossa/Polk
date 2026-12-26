@@ -259,9 +259,9 @@ def identify(y, sr=SR, recognizer=None, store=None, species=None, polk_calls=Non
             except Exception:
                 text = ""
             h["words"] = text
-        vf = psd.emotion_features(y)
         if "human_emotion" in learned:
             m = learned["human_emotion"]
+            vf = plearn.voice_emotion_features(y, sr, m)
             h["emotion"] = dict(zip(m.labels, m.proba(vf)[0].tolist()))
         if "human_arousal" in learned and store is not None and store.all("human"):
             m = learned["human_arousal"]

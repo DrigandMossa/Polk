@@ -334,7 +334,7 @@ class SpeechDictionaryApp(tk.Tk):
                 models, _ = plearn.learned_models()
                 vf = psd.emotion_features(y)
                 if "human_emotion" in models:
-                    p = models["human_emotion"].proba(vf)[0]
+                    p = models["human_emotion"].proba(plearn.voice_emotion_features(y, psd.SR, models["human_emotion"]))[0]
                     voice = {lab: float(v) for lab, v in zip(models["human_emotion"].labels, p)}
                 else:
                     voice = self.emotion_model.predict(vf)
