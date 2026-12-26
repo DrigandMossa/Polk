@@ -50,6 +50,13 @@ CONTEXTS = {
 }
 STIRRED_EMOTIONS = ("anger", "fear", "happy")
 
+# The pitch range each kind of animal's xeno-canto recordings are measured in. The recordings that ship with
+# the program were measured this way, so new ones have to be too, or the two cannot be compared.
+XC_PITCH_RANGES = {"birds": (800.0, 10000.0), "frogs": (100.0, 8000.0), "land mammals": (60.0, 8000.0)}
+XC_OTHER_PITCH_RANGE = (300.0, 10000.0)
+# Shipped xeno-canto recordings that are not birds or frogs.
+XC_SHIPPED_MAMMALS = ("mammals", "Funambulus", "Pteronura", "Lagothrix", "Capreolus")
+
 DEFAULT_SETTINGS = {
     "keep_learning": True,
     "xeno_canto_key": "",
@@ -171,6 +178,21 @@ def general_features(y, sr):
     learns from these; calm or stirred and positive or negative learn from the 14 structure ones."""
     import polk_identify
     return [round(float(v), 4) for v in polk_identify.general_features(y, sr)]
+
+
+def pitch_range_of(rec):
+    """The pitch range a learned xeno-canto recording was measured in; None for the other sources."""
+    if rec.get("source", "xeno-canto") != "xeno-canto":
+        return None
+    if rec.get("pitch_range"):
+        return tuple(rec["pitch_range"])
+    if not str(rec.get("id", "")).startswith("XC"):
+        return XC_OTHER_PITCH_RANGE  # learned on this computer before the range was kept
+    if rec["type"] in ("distress call", "advertisement call"):
+        return XC_PITCH_RANGES["frogs"]
+    if rec["species"].split()[0] in XC_SHIPPED_MAMMALS:
+        return XC_PITCH_RANGES["land mammals"]
+    return XC_PITCH_RANGES["birds"]
 
 
 def group_normalize(X, groups):
@@ -383,7 +405,19 @@ def read_animal(y, sr, store=None, species=None, fmin=300.0, fmax=10000.0):
             R = np.array(allr)
             return (f - R.mean(axis=0)) / (R.std(axis=0) + 1e-6), "compared with all animals learned so far (rough)"
         return f, "compared with all animals learned so far (rough)"
-    z, basis = compared("structure", psd.structure_features(y, sr, fmin, fmax))
+    # Measure the call in the pitch range most of its species' recordings were measured in, and compare
+    # it with those recordings only.
+    ranges = {}
+    for r in animals:
+        if species and r["species"] == species and r.get("structure"):
+            ranges.setdefault(pitch_range_of(r) or (fmin, fmax), []).append(r["structure"])
+    best = max(ranges, key=lambda k: len(ranges[k])) if ranges else None
+    if best and len(ranges[best]) >= 3:
+        R = np.array(ranges[best])
+        z = (psd.structure_features(y, sr, *best) - R.mean(axis=0)) / (R.std(axis=0) + 1e-6)
+        basis = f"compared with {len(R)} recordings of {species}"
+    else:
+        z, basis = compared("structure", psd.structure_features(y, sr, fmin, fmax))
     zg = None
     out = {"basis": basis}
     for key in ("animal_calm_vs_stirred", "animal_situation", "animal_valence"):
@@ -571,9 +605,11 @@ def learn_round(store, settings, catalog=None, stop=None, progress=None):
                         f.write(_get(r["file"], timeout=120))
                     import librosa
                     y, _ = librosa.load(path, sr=32000, mono=True, duration=30.0)
+                    pitch_range = XC_PITCH_RANGES.get(r.get("grp"), XC_OTHER_PITCH_RANGE)
                     store.add("animal", {"id": r["id"], "species": f"{r.get('gen', '')} {r.get('sp', '')}".strip() or sp,
                                          "type": ctype, "lic": r.get("lic"), "rec": r.get("rec"),
-                                         "structure": psd.structure_features(y, 32000, 300.0, 10000.0).tolist(),
+                                         "pitch_range": list(pitch_range),
+                                         "structure": psd.structure_features(y, 32000, *pitch_range).tolist(),
                                          "general": general_features(y, 32000)})
                     added["animal"] += 1
                 except Exception:
