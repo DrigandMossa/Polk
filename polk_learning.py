@@ -183,12 +183,24 @@ def voice_emotion_features(y, sr, model):
 
 
 def voice_arousal_features(y, sr, model):
-    """The measurements the voice calm-or-stirred reading learned from (the 14 structure ones or
-    the fuller 87), and the name they are kept under in the learned recordings."""
+    """The measurements the voice calm-or-stirred reading learned from (the 14 structure ones, the
+    fuller 87, or the 54 voice ones with the 87), and the names they are kept under in the learned
+    recordings, for record_vector()."""
     f = np.asarray(psd.structure_features(y, sr))
     if len(model.mean) == len(f):
         return f, "structure"
-    return np.array(general_features(y, sr)), "general"
+    g = np.array(general_features(y, sr))
+    if len(model.mean) == len(g):
+        return g, "general"
+    return np.concatenate([np.asarray(psd.emotion_features(y)), g]), "voice+general"
+
+
+def record_vector(r, field):
+    """A learned recording's measurements under a name from voice_arousal_features(), or None."""
+    parts = [r.get(k) for k in field.split("+")]
+    if any(not p for p in parts):
+        return None
+    return [v for p in parts for v in p]
 
 
 def general_features(y, sr):
@@ -303,13 +315,14 @@ def train_and_score(store):
         m = SoftmaxModel().fit(X[~test], [v for v, t in zip(y, test) if not t])
         result["human_emotion_accuracy"] = round(balanced_accuracy([v for v, t in zip(y, test) if t], m.predict(X[test])), 3)
         models["human_emotion"] = SoftmaxModel().fit(X, y).to_json()
-        # Calm or stirred learns from the fuller 87 measurements, each voice compared with itself,
-        # when nearly every voice recording has them; otherwise from the 14 structure measurements.
+        # Calm or stirred learns from the 54 voice measurements and the fuller 87, each voice compared
+        # with itself, when nearly every voice recording has them; otherwise from the 14 structure ones.
         width = next((len(r["general"]) for r in H if r.get("general")), 0)
         has = np.array([bool(width) and len(r.get("general") or []) == width for r in H])
         use_general = has.sum() >= 0.9 * len(H)
         if use_general:
-            F = np.array([r["general"] if h else [0.0] * width for r, h in zip(H, has)])
+            vw = len(H[0]["voice"])
+            F = np.array([r["voice"] + r["general"] if h else [0.0] * (vw + width) for r, h in zip(H, has)])
             Z = np.zeros_like(F)
             Z[has] = group_normalize(F[has], [s for s, h in zip(g, has) if h])
         else:

@@ -388,7 +388,7 @@ class SpeechDictionaryApp(tk.Tk):
             R = np.array(ref)
             basis = f"compared with {len(ref)} of your own recordings"
         else:
-            known = [r[field] for r in self.learner.store.all("human") if len(r.get(field) or []) == len(f)]
+            known = [v for v in (plearn.record_vector(r, field) for r in self.learner.store.all("human")) if v and len(v) == len(f)]
             R = np.array(known) if known else None
             basis = "compared with many voices; add three or more of your own recordings for a steadier reading"
         if R is None:
