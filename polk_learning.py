@@ -23,6 +23,7 @@ import gzip
 import json
 import os
 import random
+import re
 import tempfile
 import threading
 import time
@@ -240,6 +241,13 @@ def group_normalize(X, groups):
 
 # ---------------------------------------------------------------- what has been learned
 
+def recording_key(rid):
+    """One name for a recording however its id was written. The same xeno-canto recording is "XC123" in the
+    measurements that ship with the program, "123" when learned here and "xc_123" in the animal library."""
+    m = re.fullmatch(r"(?:XC|xc_)?(\d+)", str(rid))
+    return "XC" + m.group(1) if m else str(rid)
+
+
 class Store:
     """Measurements learned so far: shipped with the program, then added on this computer."""
 
@@ -260,10 +268,20 @@ class Store:
         self.lock = threading.Lock()
 
     def all(self, kind):
-        return self.shipped.get(kind, []) + self.local.get(kind, [])
+        """Everything learned, each recording once: one learned here that also ships with the program
+        counts as the shipped one, and of one learned here twice the latest counts."""
+        shipped = self.shipped.get(kind, [])
+        have = {recording_key(r["id"]) for r in shipped}
+        local = {}
+        for r in list(self.local.get(kind, [])):
+            k = recording_key(r["id"])
+            if k not in have:
+                local[k] = r
+        return shipped + list(local.values())
 
     def ids(self, kind):
-        return {r["id"] for r in self.all(kind)}
+        """The recordings already learned, as recording_key() names."""
+        return {recording_key(r["id"]) for r in self.all(kind)}
 
     def add(self, kind, rec):
         with self.lock:
@@ -648,7 +666,7 @@ def learn_round(store, settings, catalog=None, stop=None, progress=None):
             for r in recs:
                 if added["animal"] >= n:
                     break
-                if r.get("type") != ctype or r.get("id") in known_a or _secs(r.get("length")) > 180:
+                if r.get("type") != ctype or recording_key(r.get("id")) in known_a or _secs(r.get("length")) > 180:
                     continue
                 if not any(t in (r.get("lic") or "") for t in ADAPTABLE_LICENCES):
                     continue
@@ -664,6 +682,7 @@ def learn_round(store, settings, catalog=None, stop=None, progress=None):
                                          "pitch_range": list(pitch_range),
                                          "structure": psd.structure_features(y, 32000, *pitch_range).tolist(),
                                          "general": general_features(y, 32000)})
+                    known_a.add(recording_key(r["id"]))
                     added["animal"] += 1
                 except Exception:
                     continue

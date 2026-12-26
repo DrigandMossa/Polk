@@ -235,6 +235,7 @@ def inaturalist_observations(taxon=None, group=None, page=1, per_page=50):
 def fetch_inaturalist(n, taxon=None, known=(), stop=None, rng=None):
     """Up to n new recordings from iNaturalist, as (audio, metadata)."""
     rng = rng or random.Random()
+    known = set(known)
     out, tries = [], 0
     while len(out) < n and tries < 6 and not (stop and stop.is_set()):
         tries += 1
@@ -268,6 +269,7 @@ def fetch_inaturalist(n, taxon=None, known=(), stop=None, rng=None):
                 if len(y) < SR // 4:
                     continue
                 ctx = label_from_text(o.get("description"))
+                known.add(rid)
                 out.append((y, {
                     "id": rid, "source": "iNaturalist", "species": tx.get("preferred_common_name") or tx.get("name"),
                     "scientific": tx.get("name") or "", "context": ctx,
@@ -282,6 +284,7 @@ def fetch_xeno_canto(key, n, species_list, known=(), stop=None, rng=None):
     """Up to n new recordings from xeno-canto (needs your key), tagged by call type."""
     import polk_learning as plearn
     rng = rng or random.Random()
+    known = set(known)
     out, tries = [], 0
     while key and len(out) < n and tries < 6 and not (stop and stop.is_set()):
         tries += 1
@@ -296,7 +299,7 @@ def fetch_xeno_canto(key, n, species_list, known=(), stop=None, rng=None):
             if len(out) >= n:
                 break
             rid = f"xc_{r.get('id')}"
-            if r.get("type") != ctype or rid in known or str(r.get("id")) in known or plearn._secs(r.get("length")) > 180:
+            if r.get("type") != ctype or plearn.recording_key(rid) in known or plearn._secs(r.get("length")) > 180:
                 continue
             if not any(t in (r.get("lic") or "") for t in plearn.ADAPTABLE_LICENCES):
                 continue
@@ -305,6 +308,7 @@ def fetch_xeno_canto(key, n, species_list, known=(), stop=None, rng=None):
             except Exception:
                 continue
             lic = r.get("lic") or ""
+            known.add(plearn.recording_key(rid))
             out.append((y, {
                 "id": rid, "source": "xeno-canto", "species": r.get("en") or sp,
                 "scientific": f"{r.get('gen', '')} {r.get('sp', '')}".strip() or sp, "context": ctype,
@@ -318,6 +322,7 @@ def fetch_xeno_canto(key, n, species_list, known=(), stop=None, rng=None):
 def fetch_freesound(key, n, known=(), stop=None, rng=None, query=None):
     """Up to n new animal sounds from Freesound (needs your key)."""
     rng = rng or random.Random()
+    known = set(known)
     out, tries = [], 0
     while key and len(out) < n and tries < 6 and not (stop and stop.is_set()):
         tries += 1
@@ -345,6 +350,7 @@ def fetch_freesound(key, n, known=(), stop=None, rng=None, query=None):
                 continue
             ctx = label_from_text(" ".join(r.get("tags") or []) + " " + (r.get("name") or "") + " " + (r.get("description") or "")[:400])
             lic = r.get("license") or ""
+            known.add(rid)
             out.append((y, {
                 "id": rid, "source": "Freesound", "species": species, "scientific": scientific, "context": ctx,
                 "credit": f"\"{r.get('name', '')}\" by {r.get('username', '')}, Freesound", "licence": lic,
@@ -525,7 +531,9 @@ def gather(settings, n=20, sources=("inaturalist", "xeno-canto", "freesound"), t
     """Fetches animal recordings, measures them for learning (when a store is given) and keeps a
     clip of each in the library (when library is True). Returns counts by source."""
     rng = random.Random()
-    known = {e["id"] for e in load_library()}
+    import polk_learning as plearn
+    in_library = {plearn.recording_key(e["id"]) for e in load_library()}
+    known = set(in_library)
     if store is not None:
         known |= store.ids("animal")
     got = []
@@ -544,7 +552,9 @@ def gather(settings, n=20, sources=("inaturalist", "xeno-canto", "freesound"), t
             got += fetch_inaturalist(share, taxon, known, stop, rng)
         elif src == "xeno-canto":
             sp = [taxon] if taxon else (settings.get("species") or [])
-            got += fetch_xeno_canto(settings["xeno_canto_key"].strip(), share, sp, known, stop, rng)
+            # These clips go to the library only and are not learned from here, so a recording that was
+            # learned but has no clip yet can still be fetched.
+            got += fetch_xeno_canto(settings["xeno_canto_key"].strip(), share, sp, in_library, stop, rng)
         elif src == "freesound":
             got += fetch_freesound(settings["freesound_key"].strip(), share, known, stop, rng, taxon)
     for name in zenodo:
