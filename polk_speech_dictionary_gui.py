@@ -376,19 +376,20 @@ class SpeechDictionaryApp(tk.Tk):
         m = models.get("human_arousal")
         if m is None:
             return ""
-        f = psd.structure_features(y)
+        f, field = plearn.voice_arousal_features(y, psd.SR, m)
         mine = [s for s in self.catalog.own if s.get("speaker") == "me" and s.get("file") and os.path.isfile(s["file"])]
         ref = []
         for s in mine[:12]:
             try:
-                ref.append(psd.structure_features(psd.load_audio(s["file"])))
+                ref.append(plearn.voice_arousal_features(psd.load_audio(s["file"]), psd.SR, m)[0])
             except Exception:
                 continue
         if len(ref) >= 3:
             R = np.array(ref)
             basis = f"compared with {len(ref)} of your own recordings"
         else:
-            R = np.array([r["structure"] for r in self.learner.store.all("human")]) if self.learner.store.all("human") else None
+            known = [r[field] for r in self.learner.store.all("human") if len(r.get(field) or []) == len(f)]
+            R = np.array(known) if known else None
             basis = "compared with many voices; add three or more of your own recordings for a steadier reading"
         if R is None:
             return ""

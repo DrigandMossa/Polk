@@ -173,6 +173,15 @@ def balanced_accuracy(y_true, y_pred):
     return float(np.mean(recalls)) if recalls else 0.0
 
 
+def voice_arousal_features(y, sr, model):
+    """The measurements the voice calm-or-stirred reading learned from (the 14 structure ones or
+    the fuller 87), and the name they are kept under in the learned recordings."""
+    f = np.asarray(psd.structure_features(y, sr))
+    if len(model.mean) == len(f):
+        return f, "structure"
+    return np.array(general_features(y, sr)), "general"
+
+
 def general_features(y, sr):
     """The fuller set of 87 sound measurements (the ones Identify uses). The situation reading
     learns from these; calm or stirred and positive or negative learn from the 14 structure ones."""
@@ -277,9 +286,20 @@ def train_and_score(store):
         m = SoftmaxModel().fit(X[~test], [v for v, t in zip(y, test) if not t])
         result["human_emotion_accuracy"] = round(balanced_accuracy([v for v, t in zip(y, test) if t], m.predict(X[test])), 3)
         models["human_emotion"] = SoftmaxModel().fit(X, y).to_json()
-        Z = group_normalize(np.array([r["structure"] for r in H]), g)
+        # Calm or stirred learns from the fuller 87 measurements, each voice compared with itself,
+        # when nearly every voice recording has them; otherwise from the 14 structure measurements.
+        width = next((len(r["general"]) for r in H if r.get("general")), 0)
+        has = np.array([bool(width) and len(r.get("general") or []) == width for r in H])
+        use_general = has.sum() >= 0.9 * len(H)
+        if use_general:
+            F = np.array([r["general"] if h else [0.0] * width for r, h in zip(H, has)])
+            Z = np.zeros_like(F)
+            Z[has] = group_normalize(F[has], [s for s, h in zip(g, has) if h])
+        else:
+            has = np.ones(len(H), dtype=bool)
+            Z = group_normalize(np.array([r["structure"] for r in H]), g)
         ya = ["stirred" if v in STIRRED_EMOTIONS else "calm" for v in y]
-        keep = np.array([v != "disgust" for v in y])
+        keep = np.array([v != "disgust" for v in y]) & has
         m = SoftmaxModel().fit(Z[keep & ~test], [a for a, k, t in zip(ya, keep, test) if k and not t])
         result["human_calm_vs_stirred_accuracy"] = round(balanced_accuracy(
             [a for a, k, t in zip(ya, keep, test) if k and t], m.predict(Z[keep & test])), 3)
@@ -518,7 +538,8 @@ def learn_zenodo_pool(store, name, stop=None):
                                 continue
                             y = psd.load_audio(wav)
                             store.add("human", {"id": rid, "source": "ravdess", "speaker": "ravdess_" + parts[6], "emotion": emo,
-                                                "voice": psd.emotion_features(y).tolist(), "structure": psd.structure_features(y).tolist()})
+                                                "voice": psd.emotion_features(y).tolist(), "structure": psd.structure_features(y).tolist(),
+                                                "general": general_features(y, psd.SR)})
                         else:
                             ctype = CATMEOWS_CONTEXT.get(base[:1].upper())
                             if not ctype:
@@ -559,7 +580,8 @@ def learn_round(store, settings, catalog=None, stop=None, progress=None):
                 store.add("human", {"id": sid, "source": "crema-d", "speaker": row["FileName"].split("_")[0],
                                     "emotion": psd.CREMA_VOTE[row["VoiceVote"]],
                                     "voice": psd.emotion_features(y).tolist(),
-                                    "structure": psd.structure_features(y).tolist()})
+                                    "structure": psd.structure_features(y).tolist(),
+                                    "general": general_features(y, psd.SR)})
                 added["human"] += 1
             finally:
                 if os.path.exists(path):
@@ -574,7 +596,8 @@ def learn_round(store, settings, catalog=None, stop=None, progress=None):
                     y = psd.load_audio(s["file"])
                     store.add("human", {"id": "mine_" + s["id"], "source": "my recordings", "speaker": "me",
                                         "emotion": s["my_emotion"], "voice": psd.emotion_features(y).tolist(),
-                                        "structure": psd.structure_features(y).tolist()})
+                                        "structure": psd.structure_features(y).tolist(),
+                                        "general": general_features(y, psd.SR)})
                     added["human"] += 1
                 except Exception:
                     continue

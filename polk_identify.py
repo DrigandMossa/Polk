@@ -264,9 +264,11 @@ def identify(y, sr=SR, recognizer=None, store=None, species=None, polk_calls=Non
             m = learned["human_emotion"]
             h["emotion"] = dict(zip(m.labels, m.proba(vf)[0].tolist()))
         if "human_arousal" in learned and store is not None and store.all("human"):
-            R = np.array([r["structure"] for r in store.all("human")])
-            z = (psd.structure_features(y, sr) - R.mean(axis=0)) / (R.std(axis=0) + 1e-6)
             m = learned["human_arousal"]
+            f, field = plearn.voice_arousal_features(y, sr, m)
+            known = [r[field] for r in store.all("human") if len(r.get(field) or []) == len(f)]
+            R = np.array(known) if known else f[None, :]
+            z = (f - R.mean(axis=0)) / (R.std(axis=0) + 1e-6)
             h["calm_or_stirred"] = dict(zip(m.labels, m.proba(z)[0].tolist()))
         out["human"] = h
     else:
